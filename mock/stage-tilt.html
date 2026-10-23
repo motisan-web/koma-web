@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ステージの形・傾け比較モック — コマタイマー</title>
+<!-- T-017: 区切りは B（濃淡の交互）。「平らに作って傾ける」描き方と、隙間の広さを比べる（ローカル専用・サンプルデータ） -->
+<link rel="stylesheet" href="../assets/css/timer.css">
+<style>
+body { padding: 20px 16px 60px; }
+.wrap { max-width: 980px; margin: 0 auto; }
+h1 { font-size: 16px; margin: 0 0 6px; }
+.lead { font-size: 13px; color: var(--text-muted); margin: 0 0 16px; line-height: 1.7; }
+.ctl { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; margin-bottom: 18px; color: var(--text-muted); }
+.ctl select, .ctl input[type=range] { background: var(--bg-input); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
+.ctl label { display: flex; align-items: center; gap: 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.card h2 { font-size: 14px; margin: 0 0 2px; }
+.card p { font-size: 12px; color: var(--text-muted); margin: 0 0 8px; line-height: 1.6; min-height: 3.2em; }
+.art { position: relative; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, #3a3a86 0%, #6a4aa8 45%, #d77f86 100%); }
+:root[data-theme="light"] .art { background: linear-gradient(180deg, #8fb6ee 0%, #b9a5e6 50%, #f3b7b0 100%); }
+.art svg { display: block; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <h1>ステージの形：平らに作って傾ける（案B）</h1>
+    <p class="lead">左は今の描き方（ひし形の中に楕円を置いただけ）。中央・右は、真上から見た平らな足場と円の道を作り、それを45°回して縦に半分へつぶして斜めから見た形にしています。道の太さが場所で変わり（左右は太く、手前と奥は細い）、足場の角も丸く、厚みは側面を積み重ねて作っています。花とキャラクターは立てたまま描いています。</p>
+    <div class="ctl">
+        <label>稼働日 <select id="c-days"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
+        <label>今日は <select id="c-today"></select></label>
+        <label>今日のコマ <input type="range" id="c-koma" min="0" max="8" step="0.5" value="3.5"> <output id="c-koma-o">3.5</output></label>
+        <label>過去の日 <select id="c-past"><option value="all">すべて達成</option><option value="miss">1日未達あり</option></select></label>
+        <label>テーマ <select id="c-theme"><option value="dark">ダーク</option><option value="light">ライト</option></select></label>
+    </div>
+    <div class="grid" id="grid"></div>
+</div>
+
+<script>
+(function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var PERDAY = 6;
+    var CARDS = [
+        { mode: 'old',  gap: 0.14, title: '今の描き方（隙間を広げた）', note: 'ひし形の中に楕円を置く方法。道の太さが一定で、足場の厚みはずらして重ねただけ。' },
+        { mode: 'tilt', gap: 0.14, title: '傾ける・隙間 中', note: '平らに作って傾ける方法。区切りの隙間は、今の約3.5倍（全周で約8°ぶん）。' },
+        { mode: 'tilt', gap: 0.24, title: '傾ける・隙間 広', note: '同じ形で隙間をさらに広げた版（約14°ぶん）。' }
+    ];
+
+    function rng(seed) {
+        return function () {
+            seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+            var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+            t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+            return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+    }
+    function f1(n) { return n.toFixed(1); }
+    var COL = {
+        ok:   ['#8a4f8c', '#b0679f'],
+        todo: ['#2c6b27', '#56ad3f']
+    };
+
+    function stars() {
+        var g = '', rs = rng(11);
+        for (var s = 0; s < 22; s++) g += '<circle cx="' + f1(rs() * 320) + '" cy="' + f1(rs() * 80) + '" r="' + f1(rs() * 1.1 + .3) + '" fill="#fff" opacity="' + (rs() * .5 + .25).toFixed(2) + '"/>';
+        return g;
+    }
+    function sprout(sx, sy) {
+        return '<ellipse cx="' + sx + '" cy="' + (sy + 2) + '" rx="15" ry="6" fill="#2d6a28"/><ellipse cx="' + (sx - 6) + '" cy="' + sy + '" rx="5" ry="2.6" fill="#bda88a"/><ellipse cx="' + (sx + 5) + '" cy="' + (sy + 1) + '" rx="4.5" ry="2.3" fill="#a99476"/>'
+            + '<path d="M' + sx + ' ' + sy + 'C' + (sx - 2) + ' ' + (sy - 22) + ' ' + (sx + 1) + ' ' + (sy - 40) + ' ' + sx + ' ' + (sy - 52) + '" stroke="#b9dc8c" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="' + sx + '" cy="' + (sy - 56) + '" rx="11" ry="7" fill="#cfe8a1"/>';
+    }
+
+    // ---- 今の描き方（楕円） ----
+    function sceneOld(gapTotal, n, ko, ok, todayIx) {
+        var CX = 160, CY = 98, RX = 98, RY = 49, A0 = Math.PI;
+        function pt(t, dr) { dr = dr || 0; return [CX + (RX + dr) * Math.cos(t), CY + (RY + dr * RY / RX) * Math.sin(t)]; }
+        function arc(t0, t1) { var d = '', st = Math.max(2, Math.ceil((t1 - t0) / 0.08)); for (var i = 0; i <= st; i++) { var p = pt(t0 + (t1 - t0) * i / st); d += (i ? 'L' : 'M') + f1(p[0]) + ' ' + f1(p[1]); } return d; }
+        var g = stars();
+        var tile = 'points="160,28 304,103 160,178 16,103" stroke-width="10" stroke-linejoin="round"';
+        g += '<polygon ' + tile + ' fill="#2f6f2c" stroke="#2f6f2c" transform="translate(0 14)"/><polygon ' + tile + ' fill="#6fcf4f" stroke="#6fcf4f"/><polygon points="160,34 292,103 160,172 28,103" fill="#7bd957" opacity=".55"/>'
+           + '<ellipse cx="' + CX + '" cy="' + CY + '" rx="' + RX + '" ry="' + RY + '" fill="none" stroke="#4fa23a" stroke-width="20" opacity=".75"/><ellipse cx="' + CX + '" cy="' + CY + '" rx="60" ry="30" fill="#3f8a31" opacity=".8"/>';
+        var step = Math.PI * 2 / n, gap = gapTotal / 2, charPt = null;
+        for (var i = 0; i < n; i++) {
+            var t0 = A0 + step * i + gap, t1 = A0 + step * (i + 1) - gap, prog = Math.min(1, ko[i] / PERDAY), tEnd = t0 + (t1 - t0) * prog;
+            if (i === todayIx) g += '<path d="' + arc(t0, t1) + '" fill="none" stroke="#fff" stroke-width="24" opacity=".3"/>';
+            g += '<path d="' + arc(t0, t1) + '" fill="none" stroke="' + COL[ok[i] ? 'ok' : 'todo'][i % 2] + '" stroke-width="18" opacity=".85"/>';
+            var r = rng(131 + i * 17 + 5), count = Math.round(34 * prog);
+            for (var f = 0; f < count; f++) {
+                var tt = t0 + (tEnd - t0) * (f + r()) / Math.max(1, count), p = pt(tt, (r() - .5) * 13);
+                g += '<circle cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" r="' + f1(2 + r() * 1.3) + '" fill="hsl(' + (ok[i] ? [318, 330, 300] : [330, 345, 310])[f % 3] + ' 80% ' + (58 + r() * 14).toFixed(0) + '%)"/>';
+            }
+            if (i === todayIx) charPt = pt(tEnd);
+        }
+        g += sprout(CX, CY + 4);
+        if (charPt) g += '<image href="../assets/img/stage-char.svg" x="' + f1(charPt[0] - 22) + '" y="' + f1(charPt[1] - 50) + '" width="44" height="56"/>';
+        return g;
+    }
+
+    // ---- 平らに作って傾ける ----
+    // 平面座標（真上から見た絵）を translate → scale(1, .5) → rotate(45) で斜めに見せる。
+    // 画面上の角度 α（左が π、時計回り）に対し、平面の角度は φ = α − 45°。
+    function sceneTilt(gapTotal, n, ko, ok, todayIx) {
+        var CX = 160, CY = 100, H = 104, R = 78, W = 34, RO = R + W / 2 - 2, RI = R - W / 2 + 2, A0 = Math.PI, Q = Math.PI / 4, THICK = 15;
+        function proj(a, rad, dr) {  // 画面の角度 a・平面の半径 rad → 画面の座標（花やキャラクターの位置合わせ用）
+            var x = (rad + (dr || 0)) * Math.cos(a), y = (rad + (dr || 0)) * Math.sin(a);
+            return [CX + x, CY + y * 0.5];
+        }
+        function flatArc(a0, a1, ro, ri) {  // 道1区間（平面側の扇形）
+            var p = function (a, rad) { return f1(rad * Math.cos(a - Q)) + ' ' + f1(rad * Math.sin(a - Q)); };
+            var large = (a1 - a0) > Math.PI ? 1 : 0;
+            return 'M' + p(a0, ro) + 'A' + ro + ' ' + ro + ' 0 ' + large + ' 1 ' + p(a1, ro) + 'L' + p(a1, ri) + 'A' + ri + ' ' + ri + ' 0 ' + large + ' 0 ' + p(a0, ri) + 'Z';
+        }
+        var T = 'translate(' + CX + ' ' + CY + ') scale(1 .5) rotate(45)';
+        var g = stars();
+        // 厚み: 1pxずつ下へずらした足場を重ねる（下ほど暗い）
+        for (var k = THICK; k >= 1; k--) {
+            var t = k / THICK, col = 'rgb(' + Math.round(34 + (47 - 34) * (1 - t)) + ',' + Math.round(96 + (122 - 96) * (1 - t)) + ',' + Math.round(34 + (42 - 34) * (1 - t)) + ')';
+            g += '<g transform="translate(0 ' + k + ')"><rect transform="' + T + '" x="' + -H + '" y="' + -H + '" width="' + 2 * H + '" height="' + 2 * H + '" rx="18" fill="' + col + '"/></g>';
+        }
+        g += '<rect transform="' + T + '" x="' + -H + '" y="' + -H + '" width="' + 2 * H + '" height="' + 2 * H + '" rx="18" fill="#6fcf4f"/>'
+           + '<rect transform="' + T + '" x="' + (-H + 7) + '" y="' + (-H + 7) + '" width="' + (2 * H - 14) + '" height="' + (2 * H - 14) + '" rx="12" fill="#7bd957" opacity=".55"/>';
+        // 道の地面（外側の輪と内側の濃い円）
+        g += '<g transform="' + T + '"><circle r="' + (R + W / 2 + 6) + '" fill="#4fa23a" opacity=".55"/><circle r="' + (R - W / 2 - 2) + '" fill="#3f8a31" opacity=".85"/></g>';
+
+        var step = Math.PI * 2 / n, gap = gapTotal / 2, charPt = null, flowers = '';
+        g += '<g transform="' + T + '">';
+        for (var i = 0; i < n; i++) {
+            var a0 = A0 + step * i + gap, a1 = A0 + step * (i + 1) - gap;
+            if (i === todayIx) g += '<path d="' + flatArc(a0 - .03, a1 + .03, RO + 6, RI - 6) + '" fill="#fff" opacity=".3" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>';
+            var c = COL[ok[i] ? 'ok' : 'todo'][i % 2];
+            g += '<path d="' + flatArc(a0, a1, RO, RI) + '" fill="' + c + '" stroke="' + c + '" stroke-width="4" stroke-linejoin="round"/>';
+        }
+        g += '</g>';
+        for (var j = 0; j < n; j++) {
+            var b0 = A0 + step * j + gap, b1 = A0 + step * (j + 1) - gap, prog = Math.min(1, ko[j] / PERDAY), bEnd = b0 + (b1 - b0) * prog;
+            var r = rng(131 + j * 17 + 5), count = Math.round(34 * prog);
+            for (var f = 0; f < count; f++) {
+                var aa = b0 + (bEnd - b0) * (f + r()) / Math.max(1, count), p = proj(aa, R, (r() - .5) * (W - 10));
+                flowers += '<circle cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" r="' + f1(2 + r() * 1.3) + '" fill="hsl(' + (ok[j] ? [318, 330, 300] : [330, 345, 310])[f % 3] + ' 80% ' + (58 + r() * 14).toFixed(0) + '%)"/>';
+            }
+            if (j === todayIx) charPt = proj(bEnd, R);
+        }
+        g += flowers + sprout(CX, CY + 4);
+        if (charPt) g += '<image href="../assets/img/stage-char.svg" x="' + f1(charPt[0] - 22) + '" y="' + f1(charPt[1] - 50) + '" width="44" height="56"/>';
+        return g;
+    }
+
+    function draw() {
+        var n = +$('c-days').value, todayIx = Math.min(+$('c-today').value, n - 1), todayK = +$('c-koma').value;
+        var miss = $('c-past').value === 'miss' ? Math.min(1, todayIx - 1) : -1;
+        var ko = [], ok = [];
+        for (var i = 0; i < n; i++) {
+            ko.push(i < todayIx ? (i === miss ? 3 : 6.5) : (i === todayIx ? todayK : 0));
+            ok.push(ko[i] >= PERDAY - 1e-9);
+        }
+        $('c-koma-o').textContent = todayK.toFixed(1);
+        var html = '';
+        CARDS.forEach(function (c) {
+            var inner = c.mode === 'old' ? sceneOld(c.gap, n, ko, ok, todayIx) : sceneTilt(c.gap, n, ko, ok, todayIx);
+            html += '<section class="card"><h2>' + c.title + '</h2><p>' + c.note + '</p><div class="art"><svg viewBox="0 0 320 240" role="img" aria-label="' + c.title + '">' + inner + '</svg></div></section>';
+        });
+        $('grid').innerHTML = html;
+    }
+    function syncToday() {
+        var n = +$('c-days').value, cur = +$('c-today').value || 0, sel = $('c-today');
+        sel.innerHTML = '';
+        for (var i = 0; i < n; i++) { var o = document.createElement('option'); o.value = i; o.textContent = (i + 1) + '日目'; sel.appendChild(o); }
+        sel.value = Math.min(cur, n - 1) > 0 ? Math.min(cur, n - 1) : Math.min(2, n - 1);
+    }
+    $('c-days').addEventListener('change', function () { syncToday(); draw(); });
+    ['c-today', 'c-koma', 'c-past'].forEach(function (id) { $(id).addEventListener('input', draw); $(id).addEventListener('change', draw); });
+    $('c-theme').addEventListener('change', function () { document.documentElement.setAttribute('data-theme', this.value); });
+    syncToday(); draw();
+})();
+</script>
+</body>
+</html>
