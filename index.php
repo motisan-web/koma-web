@@ -495,6 +495,7 @@ function status_class(string $status): string {
     };
 </script>
 <script src="/assets/js/project-id.js"></script>
+<script src="/assets/js/stage.js"></script>
 <script src="/assets/js/timer.js"></script>
 </body>
 </html>

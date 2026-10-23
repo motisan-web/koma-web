@@ -281,6 +281,13 @@ $hookLabels = [
             <?php endif; ?>
         </div>
     </div>
+
+    <div class="card">
+        <h2 style="font-size:15px;margin-bottom:8px;">開発用</h2>
+        <p style="font-size:13px;color:var(--text-muted);line-height:1.7;">
+            <a href="/stage_debug.php" style="color:var(--accent);">ステージのデバッグ</a> — トップのステージウィジェットの見た目を、サンプルの週のデータで確かめます（データは保存しません）。
+        </p>
+    </div>
 </main>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>
