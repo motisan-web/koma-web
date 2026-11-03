@@ -11,7 +11,7 @@
 - 未確認（実機で見ていない）: モバイル幅のカレンダータブ、ライトテーマでの `#project/` 接頭辞の表示、Safari 等。見つかったら issue に登録する
 - 本番の Claude API（`api/claude.php`）は動作確認済み（2026-10-13、`day` 取得）。トークンは本番の設定画面で発行し、手元の `~/.claude/koma-web.env`（`KOMA_BASE` / `KOMA_TOKEN`）に書いてある。値はチャット・リポジトリに書かない
 
-- Tier タブ（v1.7.0）は本番で未確認。デプロイ後に `../../vault-mirror/00-index/作業日.md` が読めるか（読めなければ画面に「作業日.md が見つかりません」が出る）と、Claude API の `tier` を本番トークンで確かめる。Tier を取得するスキルは API の確認後に作る（Vault 側の後続作業は obsidian-vault セッション）
+- Tier タブ（v1.7.0）は本番で確認済み（2026-11-04。作業日.md の読み込み、Claude API の `tier` を本番トークンで取得）。次は Tier を取得するスキルを作る（Vault 側の後続作業は obsidian-vault セッション）
 - Tier の見た目（ポップさ）は後で作り込む予定。演出の案は `mock/tier-v3.html`（A〜D の比較）、完成形は `mock/tier-v7.html`
 
 ## 注意事項
