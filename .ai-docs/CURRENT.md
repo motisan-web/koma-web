@@ -1,7 +1,7 @@
 # CURRENT
 
 ## 進行中
-- T-021 / T-023: Tier タブ。モックは `mock/tier.html`〜`tier-v5.html`（最新 v5: 週の進捗バー、チェック時の演出＝中央の大きな文字＋紙吹雪・星、解除の確認モーダル）で確認中（「実装を開始」の合図待ち。順番は T-021 → T-023 → T-022）。決定済み: Vault は本番で koma-web から `../../vault-mirror`、ローカルは `C:/dev/obsidian-vault`（パスは設定で持たせる）／JSON は週ごとに別ファイル（`data/tier/<週の日曜>.json`）／← → はどちらでもトップ ⇔ Tier の反対側へ（入力欄・モーダル中は無効）
+- T-021 / T-023: Tier タブ。モックは `mock/tier.html`〜`tier-v6.html`（最新 v6: 週の進捗バー、チェック時の演出＝中央の大きな文字＋紙吹雪・星、リングフィット・画像整理はボタンにハンコ＋キラキラ、解除の確認モーダル）で確認中（「実装を開始」の合図待ち。順番は T-021 → T-023 → T-022）。決定済み: Vault は本番で koma-web から `../../vault-mirror`、ローカルは `C:/dev/obsidian-vault`（パスは設定で持たせる）／JSON は週ごとに別ファイル（`data/tier/<週の日曜>.json`）／← → はどちらでもトップ ⇔ Tier の反対側へ（入力欄・モーダル中は無効）
 
 ## 次にやること
 - トップの見た目は今後さらに作り込む予定（ユーザーの指摘待ち）。モックは `mock/index.html`（工房・航海スキン、最初の4案は `mock/v1.html`）、ステージ表示は `mock/stage.html`。ステージの描画は `assets/js/stage.js`、見た目の確認は `stage_debug.php`
