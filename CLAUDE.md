@@ -23,12 +23,14 @@
 ├── stats.php         # 統計ページ（日/週/月/プロジェクト別）
 ├── settings.php      # Hook・基本設定ページ（週の目標・Claude 連携トークンの発行）
 ├── calendar.php      # カレンダー（休み・稼働日を日付単位で登録）
+├── tier.php          # 今週の Tier（Vault の作業日.md を読む。状態は data/tier/）
 ├── help.php          # 使い方詳細
 ├── login.php         # ログイン・初回登録・ログアウト
 ├── api/
 │   ├── timer.php     # タイマー操作API（start/pause/complete/update_meta等）
 │   ├── output.php    # マークダウン出力API
-│   ├── claude.php    # Claude 用API（トークン認証。読み取り・コマの中身の修正・休み登録）
+│   ├── claude.php    # Claude 用API（トークン認証。読み取り・コマの中身の修正・休み登録・Tier の取得）
+│   ├── tier.php      # Tier の保存API（チェック・メモ・使用量・リングフィット）
 │   └── cron_check.php # cron 用。80分・100分の hook を送るだけ
 ├── includes/
 │   ├── header.php / footer.php
@@ -37,6 +39,7 @@
 │   ├── koma_stats.php # コマの集計ルール・異常値判定・週の状況
 │   ├── claude_token.php # Claude 用トークンの発行・照合（ハッシュだけ保存）
 │   ├── calendar.php  # 休み・稼働日の例外（data/calendar.json）
+│   ├── tier.php      # 作業日.md の読み取りと週ごとの状態（data/tier/）
 │   ├── hook.php      # Hook 送信の共通関数
 │   ├── data.php      # JSON読み書き（ファイルロック付き）
 │   ├── user.php      # ユーザーコンテキスト
@@ -45,6 +48,7 @@
 │   ├── config.json
 │   ├── users/moti.json
 │   ├── auth.json     # アカウント（git 管理外）
+│   ├── tier/YYYY-MM-DD.json # Tier の状態（週ごと。git 管理外）
 │   └── sessions/YYYY/MM-DD/data.json
 ├── assets/css/timer.css
 ├── assets/img/       # ステージ表示のキャラクター（仮画像）

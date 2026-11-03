@@ -12,3 +12,4 @@ data/php_sessions/
 data/users/*_achievements.json
 data/claude_token.json
 data/calendar.json
+data/tier/

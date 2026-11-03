@@ -1,0 +1,185 @@
+<?php
+/**
+ * Tier（#T-021）
+ * Vault の 00-index/作業日.md から今週の Tier を読み（読み取り専用。md へは書き戻さない）、
+ * チェック・メモ・Claude 使用量・リングフィットの状態を週ごとの JSON（data/tier/<週の始まり>.json）に保存する。
+ */
+
+require_once __DIR__ . '/data.php';
+require_once __DIR__ . '/config.php';
+
+define('TIER_DATA_DIR', __DIR__ . '/../data/tier');
+define('TIER_MD_FILE', '00-index/作業日.md');
+define('TIER_BLOCK_START', '<!-- time-manage:container-progress:start -->');
+define('TIER_BLOCK_END', '<!-- time-manage:container-progress:end -->');
+define('TIER_LIMIT', 6);                         // 一覧に出す未完了の数
+define('TIER_SPARE_PREFIX', '【余力があれば】');
+define('TIER_IMAGE_IDS', ['img1', 'img2', 'img3']);
+define('TIER_RING_MAX', 2);                      // リングフィットは週2回
+define('TIER_MEMO_MAX', 2000);
+define('TIER_USAGE_MAX', 500);                   // 使用量の記録を残す件数
+
+/**
+ * Vault のディレクトリ。config.json の tier_vault_dir（koma-web のルートからの相対パス）。
+ * 本番は ../../vault-mirror（既定）。ローカルは data/config.json で上書きする。
+ */
+function tier_vault_dir(): string {
+    $dir = load_config()['tier_vault_dir'] ?? '../../vault-mirror';
+    if (!is_string($dir) || $dir === '') $dir = '../../vault-mirror';
+    return rtrim(__DIR__ . '/../' . $dir, '/\\');
+}
+
+/**
+ * 作業日.md の Tier ブロックを読む。
+ * 戻り値: ok / error / week（"Week1"）/ start / end（Y-m-d）/ items（id, title, done, spare, image）
+ */
+function tier_read_md(?string $today = null): array {
+    $path = tier_vault_dir() . '/' . TIER_MD_FILE;
+    if (!is_file($path)) return ['ok' => false, 'error' => '作業日.md が見つかりません'];
+    $text = file_get_contents($path);
+    if ($text === false) return ['ok' => false, 'error' => '作業日.md を読めません'];
+    $s = strpos($text, TIER_BLOCK_START);
+    $e = $s === false ? false : strpos($text, TIER_BLOCK_END, $s);
+    if ($s === false || $e === false) return ['ok' => false, 'error' => '作業日.md に Tier のブロックがありません'];
+    $block = substr($text, $s + strlen(TIER_BLOCK_START), $e - $s - strlen(TIER_BLOCK_START));
+
+    $items = [];
+    $week  = null;
+    foreach (preg_split('/\r\n|\r|\n/', $block) as $line) {
+        // 行頭が「数字. [ ] / [x] id:xxxx-題名」の行だけ。字下げされた行（プールの中身）は対象外
+        if (preg_match('/^\d+\.\s+\[([ xX])\]\s+id:([0-9A-Za-z]{4})-(.+)$/u', $line, $m)) {
+            $title = trim(preg_replace('/\s*✅\s*\d{4}-\d{2}-\d{2}\s*$/u', '', $m[3]));
+            $id    = $m[2];
+            $items[] = [
+                'id'    => $id,
+                'title' => $title,
+                'done'  => $m[1] !== ' ',
+                'spare' => strpos($title, TIER_SPARE_PREFIX) === 0,
+                'image' => in_array($id, TIER_IMAGE_IDS, true),
+            ];
+            continue;
+        }
+        if ($week === null && preg_match('/(Week\d+)の集計週は(\d{2})-(\d{2})〜(\d{2})-(\d{2})/u', $line, $m)) {
+            $week = $m;
+        }
+    }
+
+    $tz    = new DateTimeZone('Asia/Tokyo');
+    $now   = new DateTime($today ?? 'now', $tz);
+    if ($week !== null) {
+        // 年は書かれていないので、今日にいちばん近い年を選ぶ（年末年始をまたぐ週のため）
+        $best = null;
+        foreach ([-1, 0, 1] as $dy) {
+            $y = (int)$now->format('Y') + $dy;
+            $start = DateTime::createFromFormat('!Y-m-d', sprintf('%d-%s-%s', $y, $week[2], $week[3]), $tz);
+            if (!$start) continue;
+            $diff = abs($start->getTimestamp() - $now->getTimestamp());
+            if ($best === null || $diff < $best[0]) $best = [$diff, $start];
+        }
+        $start = $best[1];
+        $end   = (clone $start)->modify('+6 days');
+        if ($end->format('m-d') !== $week[4] . '-' . $week[5]) {
+            $end = DateTime::createFromFormat('!Y-m-d', $start->format('Y') . "-{$week[4]}-{$week[5]}", $tz);
+            if ($end < $start) $end->modify('+1 year');
+        }
+        $label = $week[1];
+    } else {
+        // 📎 行がなければ、今日を含む日曜始まりの週にする
+        $start = (clone $now)->setTime(0, 0)->modify('-' . (int)$now->format('w') . ' days');
+        $end   = (clone $start)->modify('+6 days');
+        $label = '今週';
+    }
+
+    return [
+        'ok'    => true,
+        'week'  => $label,
+        'start' => $start->format('Y-m-d'),
+        'end'   => $end->format('Y-m-d'),
+        'items' => $items,
+    ];
+}
+
+function tier_valid_week(string $start): bool {
+    return (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) && checkdate((int)substr($start, 5, 2), (int)substr($start, 8, 2), (int)substr($start, 0, 4));
+}
+
+function tier_state_path(string $start): string {
+    return TIER_DATA_DIR . '/' . $start . '.json';
+}
+
+/** 週の状態を読む。ファイルがなければ空の状態（作らない） */
+function tier_state_load(string $start): array {
+    $empty = ['week_start' => $start, 'checks' => [], 'memos' => [], 'usage' => [], 'ring' => []];
+    if (!tier_valid_week($start)) return $empty;
+    $data = json_read(tier_state_path($start));
+    if (!is_array($data)) return $empty;
+    $state = array_merge($empty, array_intersect_key($data, $empty));
+    foreach (['checks', 'memos', 'usage', 'ring'] as $k) {
+        if (!is_array($state[$k])) $state[$k] = [];
+    }
+    $state['week_start'] = $start;
+    return $state;
+}
+
+function tier_state_save(array $state): bool {
+    $start = (string)($state['week_start'] ?? '');
+    if (!tier_valid_week($start)) return false;
+    return tier_json_write(tier_state_path($start), tier_state_export($state));
+}
+
+/** JSON に出す形。空の配列は {} ではなく [] になるので、checks と memos はオブジェクトにする */
+function tier_state_export(array $state): array {
+    $state['checks'] = (object)$state['checks'];
+    $state['memos']  = (object)$state['memos'];
+    return $state;
+}
+
+/** json_write() は配列しか受け取らず {} が [] になるので、オブジェクトを残して書く */
+function tier_json_write(string $path, array $data): bool {
+    $dir = dirname($path);
+    if (!is_dir($dir) && !mkdir($dir, 0755, true)) {
+        koma_error('tier_json_write: cannot create directory', ['dir' => $dir]);
+        return false;
+    }
+    $fp = fopen($path, 'c');
+    if (!$fp) {
+        koma_error('tier_json_write: cannot open file', ['path' => $path]);
+        return false;
+    }
+    flock($fp, LOCK_EX);
+    ftruncate($fp, 0);
+    rewind($fp);
+    fwrite($fp, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+    fflush($fp);
+    flock($fp, LOCK_UN);
+    fclose($fp);
+    return true;
+}
+
+/** 保存済みの週（新しい順） */
+function tier_saved_weeks(): array {
+    $weeks = [];
+    foreach (glob(TIER_DATA_DIR . '/*.json') ?: [] as $f) {
+        $w = basename($f, '.json');
+        if (tier_valid_week($w)) $weeks[] = $w;
+    }
+    rsort($weeks);
+    return $weeks;
+}
+
+/** 完了か（md で [x]、または JSON の checks にある） */
+function tier_item_done(array $item, array $state): bool {
+    return $item['done'] || isset($state['checks'][$item['id']]);
+}
+
+/** 週の進捗: Tier の項目（余力・画像整理は除く）のうち完了した数 */
+function tier_progress(array $items, array $state): array {
+    $all  = array_values(array_filter($items, fn($it) => !$it['spare'] && !$it['image']));
+    $done = count(array_filter($all, fn($it) => tier_item_done($it, $state)));
+    $total = count($all);
+    return ['done' => $done, 'total' => $total, 'pct' => $total ? (int)round($done / $total * 100) : 0];
+}
+
+function tier_now_iso(): string {
+    return (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('c');
+}

@@ -5,6 +5,7 @@
 $currentPage = basename($_SERVER['PHP_SELF'], '.php');
 $navItems = [
     'index'    => ['label' => 'タイマー', 'href' => '/'],
+    'tier'     => ['label' => 'Tier',     'href' => '/tier.php'],
     'stats'    => ['label' => '統計',     'href' => '/stats.php'],
     'calendar' => ['label' => 'カレンダー', 'href' => '/calendar.php'],
     'settings' => ['label' => '設定',     'href' => '/settings.php'],
@@ -56,4 +57,26 @@ $navItems = [
         applyTheme(document.documentElement.dataset.theme || 'dark');
     }
 })();
+<?php if (in_array($currentPage, ['index', 'tier'], true)): ?>
+// ← → でトップ ⇔ Tier を行き来する（#T-023）。2ページだけで端がないので、どちらのキーでも反対側へ。
+// 入力欄・モーダル・修飾キー付き・押しっぱなしのときは何もしない
+(function() {
+    var other = <?= json_encode($currentPage === 'tier' ? '/' : '/tier.php') ?>;
+    var moving = false;
+    document.addEventListener('keydown', function(e) {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        // 押しっぱなしの連打（移った先で続けて届く分）では動かない
+        if (e.repeat) return;
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.defaultPrevented) return;
+        var t = e.target;
+        var tag = (t && t.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+        if (document.querySelector('dialog[open], #chest-modal:not([hidden])')) return;
+        e.preventDefault();
+        if (moving) return;
+        moving = true;
+        location.href = other;
+    });
+})();
+<?php endif; ?>
 </script>

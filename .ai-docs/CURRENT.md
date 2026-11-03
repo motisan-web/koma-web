@@ -1,7 +1,7 @@
 # CURRENT
 
 ## 進行中
-- T-021 / T-023: Tier タブ。モックは `mock/tier.html`〜`tier-v6.html`（最新 v6: 週の進捗バー、チェック時の演出＝中央の大きな文字＋紙吹雪・星、リングフィット・画像整理はボタンにハンコ＋キラキラ、解除の確認モーダル）で確認中（「実装を開始」の合図待ち。順番は T-021 → T-023 → T-022）。決定済み: Vault は本番で koma-web から `../../vault-mirror`、ローカルは `C:/dev/obsidian-vault`（パスは設定で持たせる）／JSON は週ごとに別ファイル（`data/tier/<週の日曜>.json`）／← → はどちらでもトップ ⇔ Tier の反対側へ（入力欄・モーダル中は無効）
+- なし
 
 ## 次にやること
 - トップの見た目は今後さらに作り込む予定（ユーザーの指摘待ち）。モックは `mock/index.html`（工房・航海スキン、最初の4案は `mock/v1.html`）、ステージ表示は `mock/stage.html`。ステージの描画は `assets/js/stage.js`、見た目の確認は `stage_debug.php`
@@ -10,6 +10,9 @@
 
 - 未確認（実機で見ていない）: モバイル幅のカレンダータブ、ライトテーマでの `#project/` 接頭辞の表示、Safari 等。見つかったら issue に登録する
 - 本番の Claude API（`api/claude.php`）は動作確認済み（2026-10-13、`day` 取得）。トークンは本番の設定画面で発行し、手元の `~/.claude/koma-web.env`（`KOMA_BASE` / `KOMA_TOKEN`）に書いてある。値はチャット・リポジトリに書かない
+
+- Tier タブ（v1.7.0）は本番で未確認。デプロイ後に `../../vault-mirror/00-index/作業日.md` が読めるか（読めなければ画面に「作業日.md が見つかりません」が出る）と、Claude API の `tier` を本番トークンで確かめる。Tier を取得するスキルは API の確認後に作る（Vault 側の後続作業は obsidian-vault セッション）
+- Tier の見た目（ポップさ）は後で作り込む予定。演出の案は `mock/tier-v3.html`（A〜D の比較）、完成形は `mock/tier-v7.html`
 
 ## 注意事項
 - 本番に残っていた旧ファイル（`.claude-codex/` など）はユーザーが手動削除する。`.htaccess` の遮断ルールは消さないこと。

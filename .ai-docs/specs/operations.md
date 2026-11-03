@@ -13,6 +13,7 @@
 - `deploy.yml` の `exclude` でドキュメント類を送らない。ただし FTP 同期は除外したファイルを本番から削除しないため、
   既にある古いファイルは `.htaccess` 側で守る。遮断ルールは削らないこと。
 - 新しく公開したくないファイル・フォルダを足したら、`.htaccess` と `exclude` の両方を直し、ローカルで 404 を確認する。
+- Tier（`specs/tier.md`）は Vault の作業日.md を `data/config.json` の `tier_vault_dir`（相対パス。既定は本番の `../../vault-mirror`）から読む。状態は `data/tier/<週>.json`（git 管理外。サーバー上のファイルが正本）。
 - `mock/`（見た目モック）はローカル専用。deploy の exclude に入れ、`.htaccess` でもホスト名が .local 以外なら 404 にしている。
 
 ## Claude 用 API のトークン

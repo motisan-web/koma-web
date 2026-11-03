@@ -11,6 +11,7 @@
  *   week_status  今週の状況（トップの「週の状況」と同じ値。koma_week_status + 今日の分）
  *   stats        ?from=&to=（省略時は今日を含む直近30日。最大366日）&project=（任意）  期間の集計とプロジェクト別
  *   calendar     ?from=&to=（省略時は今月。最大366日）  日ごとの休み/稼働（日付の例外 → 曜日の既定。#T-014）
+ *   tier         ?week=YYYY-MM-DD（週の始まり。省略時は作業日.md の今週）  Tier の状態（checks / memos / usage / ring。#T-022）
  * 更新（POST JSON）
  *   update_koma  {date, slot, name?, project_id?, silent?}  既存コマの作業内容・プロジェクト・静音タグだけ。
  *                コマの新規作成・移動・時間の編集・タイマー操作は受け付けない
@@ -22,6 +23,7 @@ require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/user.php';
 require_once __DIR__ . '/../includes/koma_stats.php';
 require_once __DIR__ . '/../includes/claude_token.php';
+require_once __DIR__ . '/../includes/tier.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -217,6 +219,43 @@ switch ($action) {
             $days[] = ['date' => $d, 'dow' => (int)(new DateTime($d, $tz))->format('w'), 'off' => $o['off'], 'exception' => $o['exception']];
         }
         claude_ok(['from' => $from, 'to' => $to, 'off_days' => $offDays, 'days' => $days]);
+    }
+
+    case 'tier': {
+        // 週レビューで md へ [x]・✅ 日付・リングフィットを転記するための読み取り（#T-022）
+        $md = tier_read_md($today);
+        $week = $_GET['week'] ?? null;
+        if ($week !== null && (!is_string($week) || !tier_valid_week($week))) claude_error('week は YYYY-MM-DD（週の始まり）で指定してください');
+        $start = $week ?? ($md['ok'] ? $md['start'] : null);
+        if ($start === null) claude_error($md['error'], 500);
+        $state = tier_state_load($start);
+        $current = $md['ok'] && $md['start'] === $start;
+        $items = null;
+        if ($current) {
+            $items = array_map(fn($it) => [
+                'id'      => $it['id'],
+                'title'   => $it['title'],
+                'md_done' => $it['done'],
+                'done'    => tier_item_done($it, $state),
+                'done_at' => $state['checks'][$it['id']]['done_at'] ?? null,
+                'memo'    => $state['memos'][$it['id']] ?? null,
+                'spare'   => $it['spare'],
+                'image'   => $it['image'],
+            ], $md['items']);
+        }
+        claude_ok([
+            'week_start'  => $start,
+            'current'     => $current,                                   // 作業日.md の今週か（false なら items は null）
+            'week'        => $current ? $md['week'] : null,
+            'week_end'    => $current ? $md['end'] : null,
+            'items'       => $items,
+            'progress'    => $current ? tier_progress($md['items'], $state) : null,
+            'checks'      => (object)$state['checks'],
+            'memos'       => (object)$state['memos'],
+            'usage'       => $state['usage'],
+            'ring'        => $state['ring'],
+            'saved_weeks' => tier_saved_weeks(),
+        ]);
     }
 
     case 'stats': {

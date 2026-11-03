@@ -23,6 +23,11 @@ Claude（スキル `~/.claude/skills/koma-web/SKILL.md`）がコマのデータ�
 - `day` / `week` の各日には `off` と `off_exception` が付く。`week_status` には `today_off` / `off_week`（今週の稼働日が0）も付く。
 - `week_status` の差・必要ペースは `koma_week_progress()`（`includes/koma_stats.php`）。トップの JS `weekStatus()` と同じ規則なので、変えるときは両方直す。
 
+## Tier の取得（GET `?action=tier`。#T-022）
+- `week`（週の始まり Y-m-d。省略で作業日.md の今週）。週レビューで md へ `[x]`＋`✅ 日付`・リングフィットの回数と日付を転記するために使う。読み取りだけ。
+- 返す値: `week_start` / `current`（作業日.md の今週か）/ `week` / `week_end` / `items`（`id` `title` `md_done` `done` `done_at` `memo` `spare` `image`。`current` が false のときは null）/ `progress`（`done` / `total` / `pct`）/ `checks` / `memos` / `usage` / `ring` / `saved_weeks`（保存済みの週。新しい順）。
+- 状態の形式と md の読み方は `specs/tier.md`。
+
 ## 更新（POST JSON `{"action":"update_koma", ...}`）
 - `date`（必須）・`slot`（1〜20）で既存のコマを指す。コマがなければ 404（新規作成はしない）。
 - 更新できるのは `name`（200文字まで・trim）、`project_id`（`koma_project_normalize()`。100文字まで・`#project/` を補う・空文字で空）、`silent`（`無音` / `音楽` / `ブラウンノイズ`。既存の静音タグを外して作業内容の最後に ` @タグ` を付ける。空文字で外す。`koma_set_silent_tag()`）の3つだけ。

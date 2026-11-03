@@ -1,0 +1,120 @@
+/* ========================================
+   Tier（#T-021）。見た目の元は mock/tier-v7.html
+   ======================================== */
+
+.tier { max-width: 560px; }
+.tier .num { font-variant-numeric: tabular-nums; }
+.tier button { cursor: pointer; color: inherit; }
+.tier button:focus-visible, .tier input:focus-visible, .tier-dialog button:focus-visible, .tier-dialog textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* --- Claude 使用量 --- */
+.tier-usage { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
+.tier-usage__row { display: flex; align-items: center; gap: 12px; }
+.tier-usage__label { font-weight: 700; }
+.tier-bar { flex: 1; height: 12px; background: var(--bg-soft); border-radius: 6px; overflow: hidden; }
+.tier-bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width .3s; }
+.tier-bar.is-high i { background: var(--highlight); }
+.tier-usage input { width: 3em; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font-weight: 700; text-align: right; -moz-appearance: textfield; }
+.tier-usage input::-webkit-outer-spin-button, .tier-usage input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.tier-usage__pct { color: var(--text-muted); }
+.tier-usage__log { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+.tier-usage__log svg { flex: 1; height: 28px; }
+
+/* --- 見出し --- */
+.tier-week { text-align: center; font-size: 24px; font-weight: 900; margin: 26px 0 12px; letter-spacing: .04em; }
+.tier-week small { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); letter-spacing: 0; }
+
+/* --- 週の進捗 --- */
+.tier-prog { margin: 0 auto 16px; max-width: 420px; }
+.tier-prog__bar { position: relative; height: 16px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.tier-prog__fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #9fd17f); transition: width .6s cubic-bezier(.3,1.4,.5,1); overflow: hidden; }
+.tier-prog__fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.65) 50%, transparent 70%); transform: translateX(-100%); }
+.tier-prog.is-shine .tier-prog__fill::after { animation: tier-shine .9s ease; }
+@keyframes tier-shine { to { transform: translateX(100%); } }
+.tier-prog.is-full .tier-prog__fill { background: linear-gradient(90deg, #e9824f, #f5c04a, #7cc561, #3987e5, #d55181, #e9824f); background-size: 300% 100%; animation: tier-rainbow 3s linear infinite; }
+@keyframes tier-rainbow { to { background-position: 300% 0; } }
+.tier-prog__meta { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.tier-prog__pct { font-weight: 900; color: var(--accent); font-size: 15px; display: inline-block; }
+.tier-prog__pct.is-bump { animation: tier-bump .45s ease; }
+@keyframes tier-bump { 40% { transform: scale(1.5); } }
+
+/* --- 一覧 --- */
+.tier-tasks { list-style: none; margin: 0; padding: 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+.tier-tasks li { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--border); transition: opacity .25s, transform .25s; }
+.tier-tasks li:first-child { border-top: 0; }
+.tier-tasks li.is-leaving { opacity: 0; transform: translateX(14px); }
+.tier-tasks li.is-entering { animation: tier-in .35s ease; }
+@keyframes tier-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.tier-tasks input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; cursor: pointer; margin: 0; }
+.tier-tasks__title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tier-tasks__empty { justify-content: center; color: var(--text-muted); }
+.tier-memo-btn { font-size: 12px; color: var(--text-muted); background: transparent; border: 1px solid var(--border); border-radius: 999px; padding: 1px 10px; flex: none; }
+.tier-memo-btn.has { color: var(--accent); border-color: var(--accent); }
+
+.tier-more { margin-top: 14px; text-align: center; }
+.tier-more button { font-size: 13px; color: var(--text-muted); background: transparent; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+#spare-list { margin-top: 8px; }
+
+/* --- リングフィット・画像整理のボタン --- */
+.tier-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 24px; }
+.tier-btns + .tier-btns { margin-top: 14px; }
+.tier-ib { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--border); background: var(--bg-card); box-shadow: var(--shadow); color: var(--text-muted) !important; transition: transform .12s; }
+.tier-ib:active { transform: scale(.94); }
+.tier-ib svg { width: 30px; height: 30px; display: block; }
+.tier-ib.is-on { border-color: var(--accent); color: var(--accent) !important; background: var(--bg-soft); }
+.tier-ib__n { font-weight: 900; font-size: 15px; }
+.tier-chip { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 8px; border-radius: 999px; background: var(--highlight); color: #fff; white-space: nowrap; }
+.tier-btns--ring .tier-chip { background: var(--accent); color: var(--on-accent); }
+
+#tier-error { margin-top: 20px; }
+
+/* --- モーダル --- */
+.tier-dialog { border: 1px solid var(--border); border-radius: 12px; padding: 18px; width: min(92vw, 440px); background: var(--bg-card); color: var(--text); margin: auto; }
+.tier-dialog::backdrop { background: rgba(0,0,0,.35); }
+.tier-dialog h2 { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+.tier-dialog textarea { width: 100%; min-height: 120px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input); color: var(--text); resize: vertical; }
+.tier-dialog__row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.tier-dialog button { padding: 6px 16px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; }
+.tier-dialog button.is-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* 解除の確認 */
+.tier-confirm { width: min(88vw, 340px); text-align: center; padding: 22px 20px 18px; border-radius: 18px; }
+.tier-confirm[open] { animation: tier-pop .18s ease; }
+@keyframes tier-pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+.tier-confirm__icon { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%; background: var(--bg-soft); color: var(--accent); display: grid; place-items: center; }
+.tier-confirm__icon svg { width: 32px; height: 32px; }
+.tier-confirm__icon.is-img { background: var(--orange-bg); color: var(--highlight); }
+.tier-confirm h2 { font-size: 16px; margin-bottom: 4px; }
+.tier-confirm p { font-size: 13px; color: var(--text-muted); }
+.tier-confirm .tier-dialog__row { justify-content: center; margin-top: 16px; }
+.tier-confirm .tier-dialog__row button { min-width: 108px; padding: 8px 14px; border-radius: 999px; }
+.tier-confirm button.is-danger { background: var(--highlight); border-color: var(--highlight); color: #fff; font-weight: 700; }
+
+/* --- 演出 --- */
+.tier-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 194; }
+
+/* +●% */
+.tier-plus { position: fixed; z-index: 197; pointer-events: none; font-weight: 900; font-size: 18px; color: var(--accent); text-shadow: 0 1px 0 var(--bg-card), 0 0 6px var(--bg-card); animation: tier-plus 1.1s ease-out forwards; }
+@keyframes tier-plus { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.6); } 20% { opacity: 1; transform: translate(-50%, -8px) scale(1.25); } 100% { opacity: 0; transform: translate(-50%, -48px) scale(1); } }
+
+/* 中央に大きな文字 */
+.tier-big { position: fixed; z-index: 195; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.tier-big span { font-size: clamp(40px, 12vw, 84px); font-weight: 900; color: var(--accent); -webkit-text-stroke: 6px var(--bg-card); paint-order: stroke fill; text-shadow: 0 4px 0 rgba(0,0,0,.12); animation: tier-big 1.5s cubic-bezier(.2,1.6,.4,1) forwards; }
+@keyframes tier-big { 0% { opacity: 0; transform: scale(.2) rotate(-8deg); } 25% { opacity: 1; transform: scale(1) rotate(-3deg); } 75% { opacity: 1; transform: scale(1.04) rotate(-3deg); } 100% { opacity: 0; transform: scale(1.4) rotate(-3deg); } }
+
+/* リングフィット・画像整理のハンコ（ボタンの上に押す。右下がり） */
+.tier-stamp { position: fixed; z-index: 196; pointer-events: none; border: 3px solid var(--highlight); color: var(--highlight); border-radius: 10px; padding: 0 10px; font-weight: 900; font-size: 18px; background: var(--bg-card); white-space: nowrap; transform: translate(-50%, -50%) rotate(14deg); animation: tier-stamp 1.4s cubic-bezier(.3,1.6,.5,1) forwards; }
+.tier-stamp.is-ring { border-color: var(--accent); color: var(--accent); }
+@keyframes tier-stamp { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.6) rotate(14deg); } 30% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(14deg); } 80% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(14deg); } 100% { opacity: 0; transform: translate(-50%, -60%) scale(1) rotate(14deg); } }
+
+/* 50%・100% の節目 */
+.tier-milestone { position: fixed; z-index: 196; inset: 0; display: grid; place-items: center; pointer-events: none; background: rgba(0,0,0,.25); animation: tier-fadeio 2.6s ease forwards; }
+.tier-milestone div { background: var(--bg-card); border-radius: 22px; padding: 22px 34px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.25); animation: tier-pop2 .6s cubic-bezier(.2,1.6,.4,1); }
+.tier-milestone b { display: block; font-size: 40px; font-weight: 900; color: var(--highlight); line-height: 1.2; }
+.tier-milestone small { color: var(--text-muted); font-size: 13px; }
+@keyframes tier-pop2 { from { transform: scale(.3) rotate(-6deg); } to { transform: none; } }
+@keyframes tier-fadeio { 0% { opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .tier-big span, .tier-stamp, .tier-milestone, .tier-milestone div, .tier-plus { animation-duration: .01s; }
+}
