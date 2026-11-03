@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ja" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tier モック v2 — コマタイマー</title>
+<!-- T-021 / T-023: Tier タブの案 v2（解除の確認モーダルを追加）（ローカル専用。項目は 2026-11-04 時点の作業日.md の写し、状態は localStorage） -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+    --bg: #f2f5ec; --card: #fff; --soft: #eef3e6; --input: #f4f7ef; --border: #e2e9d6;
+    --text: #34402d; --muted: #7d8a73; --dim: #a9b39f;
+    --accent: #4f9e3c; --on-accent: #fff; --highlight: #e9824f; --highlight-bg: #fdebe0;
+    --shadow: 0 2px 8px rgba(63,122,48,.07);
+}
+[data-theme="dark"] {
+    --bg: #161b14; --card: #1f261c; --soft: #2a3326; --input: #283124; --border: #333e2e;
+    --text: #e4ebdc; --muted: #9aa891; --dim: #5f6b57;
+    --accent: #7cc561; --on-accent: #142010; --highlight: #f0956a; --highlight-bg: rgba(240,149,106,.15);
+    --shadow: 0 2px 8px rgba(0,0,0,.3);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: "Zen Kaku Gothic New", system-ui, sans-serif; font-size: 14px; line-height: 1.6; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.switcher { position: sticky; top: 0; z-index: 50; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 16px; background: #111; color: #eee; font-family: system-ui, sans-serif; font-size: 13px; }
+.switcher button { background: #2a2a2a; border: 1px solid #444; border-radius: 6px; padding: 5px 12px; color: #eee; }
+
+/* 本物の header の見た目に寄せた仮のもの */
+.hd { background: var(--card); border-bottom: 1px solid var(--border); }
+.hd__in { max-width: 960px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.hd__logo { font-weight: 900; color: var(--accent); }
+.hd__nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.hd__nav a { padding: 4px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+.hd__nav a.is-active { background: var(--soft); color: var(--text); font-weight: 700; }
+.hd__hint { margin-left: auto; font-size: 12px; color: var(--dim); }
+.hd__hint kbd { font: inherit; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--input); }
+
+.page { display: none; }
+.page.is-shown { display: block; animation: slide .25s ease; }
+.page.from-left { animation-name: slideL; }
+@keyframes slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes slideL { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+
+.timer-dummy { max-width: 560px; margin: 60px auto; padding: 0 16px; text-align: center; color: var(--muted); }
+.timer-dummy b { display: block; font-size: 56px; color: var(--text); font-weight: 900; }
+
+main { max-width: 560px; margin: 0 auto; padding: 24px 16px 64px; }
+
+/* Claude 使用量 */
+.usage { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
+.usage__row { display: flex; align-items: center; gap: 12px; }
+.usage__label { font-weight: 700; }
+.bar { flex: 1; height: 12px; background: var(--soft); border-radius: 6px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width .3s; }
+.bar.is-high i { background: var(--highlight); }
+.usage input { width: 3em; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-weight: 700; text-align: right; -moz-appearance: textfield; }
+.usage input::-webkit-outer-spin-button, .usage input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.usage__pct { color: var(--muted); }
+.usage__log { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.usage__log svg { flex: 1; height: 28px; }
+
+h1 { text-align: center; font-size: 24px; font-weight: 900; margin: 26px 0 12px; letter-spacing: .04em; }
+h1 small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+
+ul.tasks { list-style: none; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+ul.tasks li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--border); transition: opacity .25s, transform .25s; }
+ul.tasks li:first-child { border-top: 0; }
+ul.tasks li.leaving { opacity: 0; transform: translateX(14px); }
+ul.tasks li.entering { animation: in .35s ease; }
+@keyframes in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; cursor: pointer; }
+.title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.memo-btn { font-size: 12px; color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 999px; padding: 1px 10px; flex: none; }
+.memo-btn.has { color: var(--accent); border-color: var(--accent); }
+.empty { text-align: center; padding: 18px; color: var(--muted); }
+
+.more { margin-top: 14px; text-align: center; }
+.more button { font-size: 13px; color: var(--muted); background: transparent; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+#spare { margin-top: 8px; }
+
+.btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 24px; }
+.btns + .btns { margin-top: 14px; }
+.ib { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--border); background: var(--card); box-shadow: var(--shadow); color: var(--muted); transition: transform .12s; }
+.ib:active { transform: scale(.94); }
+.ib svg { width: 30px; height: 30px; display: block; }
+.ib.is-on { border-color: var(--accent); color: var(--accent); background: var(--soft); }
+.ib__n { font-weight: 900; font-size: 15px; }
+.chip { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 8px; border-radius: 999px; background: var(--highlight); color: #fff; white-space: nowrap; }
+.btns--ring .chip { background: var(--accent); color: var(--on-accent); }
+
+dialog { border: 1px solid var(--border); border-radius: 12px; padding: 18px; width: min(92vw, 440px); background: var(--card); color: var(--text); margin: auto; }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog h2 { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+dialog textarea { width: 100%; min-height: 120px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--input); color: var(--text); font: inherit; resize: vertical; }
+dialog .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+dialog button { padding: 6px 16px; border-radius: 8px; border: 1px solid var(--border); background: transparent; }
+dialog button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* 解除の確認 */
+.confirm { width: min(88vw, 340px); text-align: center; padding: 22px 20px 18px; border-radius: 18px; }
+.confirm[open] { animation: pop .18s ease; }
+@keyframes pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+.confirm__icon { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%; background: var(--soft); color: var(--accent); display: grid; place-items: center; }
+.confirm__icon svg { width: 32px; height: 32px; }
+.confirm__icon.is-img { background: var(--highlight-bg); color: var(--highlight); }
+.confirm h2 { font-size: 16px; margin-bottom: 4px; }
+.confirm p { font-size: 13px; color: var(--muted); }
+.confirm .row { justify-content: center; margin-top: 16px; }
+.confirm .row button { min-width: 108px; padding: 8px 14px; border-radius: 999px; }
+.confirm .danger { background: var(--highlight); border-color: var(--highlight); color: #fff; font-weight: 700; }
+
+.json { margin-top: 40px; font-size: 11px; color: var(--muted); }
+.json pre { background: var(--soft); border-radius: 8px; padding: 10px; overflow-x: auto; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="switcher">
+    <span>モック v2（T-021 / T-023）</span>
+    <button type="button" id="sw-theme">ライト / ダーク</button>
+    <button type="button" id="sw-reset">状態を消す</button>
+</div>
+
+<header class="hd">
+    <div class="hd__in">
+        <span class="hd__logo">コマタイマー</span>
+        <nav class="hd__nav">
+            <a href="#timer" data-page="timer">タイマー</a>
+            <a href="#tier" data-page="tier">Tier</a>
+            <a href="#" tabindex="-1">統計</a>
+            <a href="#" tabindex="-1">カレンダー</a>
+            <a href="#" tabindex="-1">設定</a>
+            <a href="#" tabindex="-1">使い方</a>
+        </nav>
+        <span class="hd__hint"><kbd>←</kbd><kbd>→</kbd> でタイマー ⇔ Tier</span>
+    </div>
+</header>
+
+<section class="page" id="page-timer">
+    <div class="timer-dummy">（ここは今のトップ）<b class="num">48:12</b>← → で Tier へ</div>
+</section>
+
+<section class="page" id="page-tier">
+<main>
+    <div class="usage">
+        <div class="usage__row">
+            <span class="usage__label">Claude</span>
+            <div class="bar" id="bar" role="progressbar" aria-label="Claude の週間使用量" aria-valuemin="0" aria-valuemax="100"><i id="bar-fill"></i></div>
+            <span><input id="usage-input" class="num" type="number" min="0" max="100" inputmode="numeric" aria-label="使用量（%）"><span class="usage__pct">%</span></span>
+        </div>
+        <div class="usage__log"><span id="usage-meta"></span><svg id="usage-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+    </div>
+
+    <h1 id="week"></h1>
+
+    <ul class="tasks" id="tier-list"></ul>
+
+    <div class="more"><button type="button" id="spare-toggle" aria-expanded="false">余力があれば</button></div>
+    <ul class="tasks" id="spare" hidden></ul>
+
+    <div class="btns btns--ring" id="ring"></div>
+    <div class="btns" id="image"></div>
+
+    <details class="json"><summary>保存される JSON（data/tier/2026-11-01.json の想定）</summary><pre id="json"></pre></details>
+</main>
+</section>
+
+<dialog id="memo-dialog">
+    <form method="dialog">
+        <h2 id="memo-title"></h2>
+        <textarea id="memo-text" aria-label="メモ"></textarea>
+        <div class="row">
+            <button value="cancel">閉じる</button>
+            <button class="primary" value="save">保存</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="confirm-dialog" class="confirm" aria-labelledby="confirm-title">
+    <form method="dialog">
+        <div class="confirm__icon" id="confirm-icon"></div>
+        <h2 id="confirm-title"></h2>
+        <p id="confirm-text"></p>
+        <div class="row">
+            <button value="cancel" autofocus>やめる</button>
+            <button class="danger" value="ok">取り消す</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+(function () {
+    // 作業日.md の container-progress ブロックを PHP で読んだ結果の想定（字下げ行・13番・リングフィット行などは除外済み）
+    var MD = {
+        week: 'Week1', range: '11-01〜11-07',
+        items: [
+            { id: 'fjkk', title: 'Week1の目標設定と、デイリーモードの運用を最新のものに変える', done: true },
+            { id: 'mid7', title: '【11/6】そーすけさんのヒアリング（内容の確認は不要）' },
+            { id: 'q76h', title: 'mpトップの仕上げ（tab・spの微調整、画像2枚。あと1〜2コマ）' },
+            { id: 'l2mu', title: 'Tier UIの作り込み（サンプル`09-thinking/Tier-UIサンプル.html`を土台に。作業日mdと連動。見た目は後でこだわる。作り込んだ後に、リングフィットの扱いを決める）' },
+            { id: '6luu', title: 'dラボ解約の調査（1コマで切る）' },
+            { id: '3v3n', title: 'ポートフォリオ追記の最低限の形を決める（サイズを確定するタスク）' },
+            { id: 'p7hb', title: '営業スクリプトの最低限の形' },
+            { id: 'etn7', title: '実案件2件のmp化の現状調査（サイズを確定するタスク）' },
+            { id: '4ohz', title: '営業リストを作る（Week8の10件を土台に足す）' },
+            { id: 'xcf5', title: '実際に営業を1件試す' },
+            { id: 'imsq', title: 'muse関連のタスクを1つ実行する' },
+            { id: 'cgvn', title: '使っていないアカウント・メールの棚卸し' },
+            { id: 'img1', title: '【余力があれば】画像整理500枚（1/3）' },
+            { id: 'img2', title: '【余力があれば】画像整理500枚（2/3）' },
+            { id: 'img3', title: '【余力があれば】画像整理500枚（3/3）' }
+        ]
+    };
+    var LIMIT = 6, KEY = 'koma-tier-mock-2026-11-01';
+    var IMG = ['img1', 'img2', 'img3'];
+    var SPARE = /^【余力があれば】/;
+
+    var state;
+    try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    if (!state || !state.checks) state = { week_start: '2026-11-01', checks: {}, memos: {}, usage: [], ring: [] };
+    var entering = {}, editing = null;
+
+    function save() {
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+        $('json').textContent = JSON.stringify(state, null, 2);
+    }
+    function $(id) { return document.getElementById(id); }
+    function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+    }
+    // 解除の前に確認する。OK のときだけ onOk を呼ぶ
+    function confirmUndo(opt, onOk) {
+        var d = $('confirm-dialog');
+        $('confirm-icon').innerHTML = opt.icon;
+        $('confirm-icon').className = 'confirm__icon' + (opt.img ? ' is-img' : '');
+        $('confirm-title').textContent = opt.title;
+        $('confirm-text').textContent = opt.text;
+        d.returnValue = '';
+        d.onclose = function () { d.onclose = null; if (d.returnValue === 'ok') onOk(); };
+        d.showModal();
+    }
+    function isDone(it) { return it.done || !!state.checks[it.id]; }
+    function md(iso) { var d = new Date(iso); return (d.getMonth() + 1) + '/' + d.getDate(); }
+
+    function row(it) {
+        var li = el('li', entering[it.id] ? 'entering' : '');
+        var cb = el('input'); cb.type = 'checkbox';
+        cb.setAttribute('aria-label', it.title + ' を完了にする');
+        cb.onchange = function () {
+            li.classList.add('leaving');
+            setTimeout(function () {
+                state.checks[it.id] = { done_at: new Date().toISOString() };
+                var next = tierItems()[LIMIT - 1];
+                if (next) entering[next.id] = true;
+                save(); render();
+            }, 220);
+        };
+        li.appendChild(cb);
+        li.appendChild(el('span', 'title', it.title.replace(SPARE, '')));
+        var memo = state.memos[it.id];
+        var m = el('button', 'memo-btn' + (memo ? ' has' : ''), memo ? 'メモ ●' : 'メモ');
+        m.type = 'button';
+        m.onclick = function () {
+            editing = it;
+            $('memo-title').textContent = it.title;
+            $('memo-text').value = memo || '';
+            $('memo-dialog').showModal();
+        };
+        li.appendChild(m);
+        return li;
+    }
+    function tierItems() { return MD.items.filter(function (it) { return !SPARE.test(it.title) && !isDone(it); }); }
+    function spareItems() { return MD.items.filter(function (it) { return SPARE.test(it.title) && IMG.indexOf(it.id) < 0 && !isDone(it); }); }
+
+    var RING_SVG = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><circle cx="16" cy="16" r="11"/><rect x="11" y="2" width="10" height="6" rx="2" fill="currentColor" stroke="none"/><rect x="11" y="24" width="10" height="6" rx="2" fill="currentColor" stroke="none"/></svg>';
+    var PHOTO_SVG = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><rect x="4" y="7" width="24" height="19" rx="4"/><circle cx="12" cy="14" r="2.5" fill="currentColor" stroke="none"/><path d="M6 24l7-7 5 5 3-3 5 5"/></svg>';
+
+    function renderRing() {
+        var box = $('ring'); box.textContent = '';
+        for (var i = 0; i < 2; i++) (function (i) {
+            var r = state.ring[i];
+            var b = el('button', 'ib' + (r ? ' is-on' : ''));
+            b.type = 'button';
+            b.setAttribute('aria-pressed', String(!!r));
+            b.setAttribute('aria-label', 'リングフィット ' + (i + 1) + '回目');
+            b.innerHTML = RING_SVG;
+            if (r) b.appendChild(el('span', 'chip num', md(r.t)));
+            // 押すと記録、押し直すと最後の1件を取り消す（何回目かは押した順）
+            b.onclick = function () {
+                if (!r) { state.ring.push({ t: new Date().toISOString() }); save(); renderRing(); return; }
+                confirmUndo({ icon: RING_SVG, title: md(r.t) + ' のリングフィットを取り消しますか？', text: 'あとの記録がある場合は、1つ前に繰り上がります。' }, function () {
+                    state.ring.splice(i, 1); save(); renderRing();
+                });
+            };
+            box.appendChild(b);
+        })(i);
+    }
+    function renderImage() {
+        var box = $('image'); box.textContent = '';
+        IMG.forEach(function (id) {
+            var it = MD.items.filter(function (x) { return x.id === id; })[0];
+            if (!it) return;
+            var c = state.checks[id];
+            var b = el('button', 'ib' + (isDone(it) ? ' is-on' : ''));
+            b.type = 'button';
+            b.setAttribute('aria-pressed', String(isDone(it)));
+            b.setAttribute('aria-label', it.title);
+            b.innerHTML = PHOTO_SVG;
+            b.appendChild(el('span', 'ib__n num', '500'));
+            if (isDone(it)) b.appendChild(el('span', 'chip num', c ? md(c.done_at) : '済'));
+            b.onclick = function () {
+                if (it.done) return; // md で [x] のものは戻せない
+                if (!c) { state.checks[id] = { done_at: new Date().toISOString() }; save(); renderImage(); return; }
+                confirmUndo({ icon: PHOTO_SVG, img: true, title: it.title.replace(SPARE, '') + ' の完了を取り消しますか？', text: md(c.done_at) + ' に完了した記録が消えます。' }, function () {
+                    delete state.checks[id]; save(); renderImage();
+                });
+            };
+            box.appendChild(b);
+        });
+    }
+    function renderUsage() {
+        var log = state.usage, last = log.length ? log[log.length - 1] : null, v = last ? last.pct : 0;
+        $('bar-fill').style.width = v + '%';
+        $('bar').classList.toggle('is-high', v >= 80);
+        $('bar').setAttribute('aria-valuenow', v);
+        $('usage-input').value = last ? v : '';
+        $('usage-meta').textContent = last ? md(last.t) + ' 時点・' + log.length + '件' : 'まだ入力がありません';
+        var svg = $('usage-spark');
+        if (log.length < 2) { svg.innerHTML = ''; return; }
+        var t0 = new Date(state.week_start + 'T00:00:00').getTime(), span = 7 * 864e5;
+        var pts = log.map(function (p) {
+            var x = Math.max(0, Math.min(100, (new Date(p.t).getTime() - t0) / span * 100));
+            return x.toFixed(1) + ',' + (26 - p.pct * .24).toFixed(1);
+        });
+        svg.innerHTML = '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>';
+    }
+    function render() {
+        $('week').innerHTML = '';
+        $('week').appendChild(document.createTextNode(MD.week));
+        $('week').appendChild(el('small', 'num', MD.range));
+        var t = $("tier-list"); t.textContent = '';
+        var list = tierItems().slice(0, LIMIT);
+        if (!list.length) t.appendChild(el('li', 'empty', '今週の Tier はぜんぶ完了！'));
+        list.forEach(function (it) { t.appendChild(row(it)); });
+        var s = $('spare'); s.textContent = '';
+        var sp = spareItems();
+        $('spare-toggle').parentNode.hidden = !sp.length;
+        sp.forEach(function (it) { s.appendChild(row(it)); });
+        entering = {};
+        renderUsage(); renderRing(); renderImage();
+    }
+
+    $('spare-toggle').onclick = function () {
+        var open = $('spare').hidden;
+        $('spare').hidden = !open;
+        this.setAttribute('aria-expanded', String(open));
+    };
+    $('usage-input').onchange = function () {
+        var v = parseInt(this.value, 10);
+        if (isNaN(v)) return renderUsage();
+        state.usage.push({ t: new Date().toISOString(), pct: Math.max(0, Math.min(100, v)) });
+        save(); renderUsage();
+    };
+    $('memo-dialog').addEventListener('close', function () {
+        if ($('memo-dialog').returnValue === 'save' && editing) {
+            var v = $('memo-text').value.trim();
+            if (v) state.memos[editing.id] = v; else delete state.memos[editing.id];
+            save(); render();
+        }
+        editing = null;
+    });
+
+    // ページ切り替え（本番は index.php ⇔ tier.php の遷移。端がないので ← → どちらでも反対側へ）
+    var PAGES = ['timer', 'tier'];
+    function show(name, dir) {
+        PAGES.forEach(function (p) {
+            var sec = $('page-' + p);
+            sec.classList.toggle('is-shown', p === name);
+            sec.classList.toggle('from-left', dir < 0);
+        });
+        document.querySelectorAll('.hd__nav a[data-page]').forEach(function (a) {
+            a.classList.toggle('is-active', a.dataset.page === name);
+        });
+        if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+    }
+    function current() { return location.hash === '#timer' ? 'timer' : 'tier'; }
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        var tag = (e.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
+        if (document.querySelector('dialog[open]')) return;
+        e.preventDefault();
+        var i = PAGES.indexOf(current());
+        var d = e.key === 'ArrowRight' ? 1 : -1;
+        show(PAGES[(i + d + PAGES.length) % PAGES.length], d);
+    });
+    document.querySelectorAll('.hd__nav a[data-page]').forEach(function (a) {
+        a.onclick = function (e) { e.preventDefault(); show(a.dataset.page, a.dataset.page === 'tier' ? 1 : -1); };
+    });
+
+    $('sw-theme').onclick = function () {
+        var h = document.documentElement;
+        h.dataset.theme = h.dataset.theme === 'dark' ? 'light' : 'dark';
+    };
+    $('sw-reset').onclick = function () {
+        state = { week_start: '2026-11-01', checks: {}, memos: {}, usage: [], ring: [] };
+        save(); render();
+    };
+
+    show(current(), 1);
+    save(); render();
+})();
+</script>
+</body>
+</html>
