@@ -88,6 +88,8 @@
 - 結果は `data/board/cache.json` にプロジェクトごとに置き、HEAD（`.git` を直接読む）・各ファイルの更新時刻・今日の日付が同じなら git を呼ばない。git は `proc_open` で直接起動する（シェルを通さない）。
 - 項目の経過日数は `git blame` で ID の行を最後に変えたコミットの日付。メッセージに `Board-Ignore:` を含むコミット（記法の一括書き換えなど）は `--ignore-rev` で飛ばす。
 - 受付箱は `data/board/inbox/<フォルダ名>/*.md`（kind: idea / answer / result / move）。SessionStart フック（`session-start.sh`）が同じ場所を読み、そのプロジェクトの Claude が取り込んで消す。取り込まれるまでボードでは「送信済み」として To me などの数から外す。
+- プロジェクトの識別子（`folder`）は、ルート直下ならフォルダ名、まとめ用のフォルダ（`.ai-docs`・`*.pj`・`FROZEN.md` を持たないフォルダ。例: `decaparty-runs`）の中なら `親/子`（1段まで）。受付箱も `inbox/親/子/`、フックはルート（`AI_BOARD_ROOT`）からの相対パスで探す。アイコンのファイル名は `/` を `__` にする。
+- 経過日数は git blame で数え、git で分からない項目（未コミット・git 管理外の backlog）は、ボードが最初に見た時刻（`data/board/seen.json`）から数える。worktree（`.git` がファイル）の HEAD も読める。
 - アイコンは `data/board/icons/<フォルダ名>.png`（正方形の PNG、512px・400KB まで）。`api/board.php?icon=` で返す。非表示は `data/board/prefs.json`。凍結はそのプロジェクトのフォルダに `FROZEN.md` を書く（ボードが他のフォルダに書くのはこれだけ）。
 - スマホ（767px まで）は 1・2列目を引き出し、スレッドを全面に重ねる。見た目の元は `mock/board-chat.html`。
 - Xserver には未対応（git も他のフォルダもないため）。本番で使うときは PC で作ったスナップショットを送る形にする。

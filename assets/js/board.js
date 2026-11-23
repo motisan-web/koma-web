@@ -386,7 +386,7 @@ document.addEventListener('click', async e => {
     if (t.closest('[data-menu-close]')) { app.classList.remove('show-side'); return; }
     const opt = t.closest('[data-opt]'); if (opt) { const on = !opt.classList.contains('is-on');
         opt.parentElement.querySelectorAll('button').forEach(b => { const v = b === opt && on; b.classList.toggle('is-on', v); b.setAttribute('aria-pressed', v); }); return; }
-    const c = t.closest('[data-copy]'); if (c) { const [f, msg] = c.dataset.copy.split('|'); copyText(`cd "${B.root}\\${f}"; claude "${msg}"`); return; }
+    const c = t.closest('[data-copy]'); if (c) { const [f, msg] = c.dataset.copy.split('|'); copyText(`cd "${B.root}\\${f.replace(/\//g, '\\')}"; claude "${msg}"`); return; }
     const un = t.closest('[data-unpost]'); if (un) { const [f, file] = un.dataset.unpost.split('|'); if (await api({ action: 'unpost', folder: f, file })) { toast('取り消しました'); render(); } return; }
     const [f, id] = (st.item || '|').split('|');
     const mv = t.closest('[data-move]'); if (mv) { send(mv, { action: 'post', folder: f, kind: 'move', target: id, to: mv.dataset.move }, mv.dataset.move === 'hold' ? '保留にするよう送りました' : '再開するよう送りました'); return; }

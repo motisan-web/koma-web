@@ -14,6 +14,7 @@ define('BOARD_INBOX_DIR', BOARD_DATA_DIR . '/inbox');
 define('BOARD_ICON_DIR', BOARD_DATA_DIR . '/icons');
 define('BOARD_PREFS', BOARD_DATA_DIR . '/prefs.json');
 define('BOARD_CACHE', BOARD_DATA_DIR . '/cache.json');
+define('BOARD_SEEN', BOARD_DATA_DIR . '/seen.json');   // git で年齢が分からない項目を、ボードが最初に見た時刻
 define('BOARD_LANES', ['ai', 'ask', 'design', 'me', 'wait', 'hold']);
 define('BOARD_SKIP', ['mp-daima-jin' => 'プロジェクトにしない（todo はポートフォリオ・MP 側が持つ）']);
 // このトレーラーを含むコミット（記法の一括書き換えなど）は、項目の経過日数の計算で無視する
@@ -30,9 +31,12 @@ function board_root(): string {
     return $p === false ? '' : str_replace('\\', '/', $p);
 }
 
-/** フォルダ名として受け付ける形（パスの区切りや .. を通さない） */
+/**
+ * プロジェクトの識別子として受け付ける形。ルート直下のフォルダ名か、まとめ用のフォルダの中の「親/子」（1段まで）。
+ * .. や \ は通さない
+ */
 function board_valid_folder($f): bool {
-    return is_string($f) && preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $f) && !str_contains($f, '..');
+    return is_string($f) && preg_match('#^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(/[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$#', $f) && !str_contains($f, '..');
 }
 
 /** git をシェルを通さずに呼ぶ */
@@ -53,14 +57,23 @@ function board_days_since(?int $ts, int $today0): ?int {
 
 /** HEAD のコミット（git を起動せずに .git から読む。読めなければ空） */
 function board_head(string $dir): string {
-    $h = @file_get_contents("$dir/.git/HEAD");
+    $git = "$dir/.git"; $common = $git;
+    if (is_file($git)) {   // worktree: .git は「gitdir: <本体の .git/worktrees/名前>」の1行
+        if (!preg_match('/^gitdir:\s*(.+)$/m', (string)@file_get_contents($git), $g)) return '';
+        $git = trim($g[1]);
+        $abs = fn(string $p): bool => (bool)preg_match('#^([A-Za-z]:)?/#', str_replace('\\', '/', $p));
+        if (!$abs($git)) $git = "$dir/$git";
+        $cd = @file_get_contents("$git/commondir");
+        $common = $cd === false ? $git : ($abs(trim($cd)) ? trim($cd) : "$git/" . trim($cd));
+    }
+    $h = @file_get_contents("$git/HEAD");
     if ($h === false) return '';
     $h = trim($h);
     if (!str_starts_with($h, 'ref: ')) return $h;
     $ref = substr($h, 5);
-    $v = @file_get_contents("$dir/.git/$ref");
+    $v = @file_get_contents("$common/$ref");
     if ($v !== false) return trim($v);
-    $packed = @file_get_contents("$dir/.git/packed-refs");
+    $packed = @file_get_contents("$common/packed-refs");
     if ($packed !== false && preg_match('/^([0-9a-f]{40}) ' . preg_quote($ref, '/') . '$/m', $packed, $m)) return $m[1];
     return $ref;
 }
@@ -133,8 +146,14 @@ function board_project_names(): array {
 function board_read_project(string $dir, string $folder, array $names, int $today0): array {
     $items = board_parse_backlog((string)file_get_contents("$dir/.ai-docs/backlog.md"));
     $age = board_item_ages($dir);
-    foreach ($items as &$it) $it['days'] = isset($age[$it['id']]) ? board_days_since($age[$it['id']], $today0) : 0;
+    // git で分からない項目（未コミット・git 管理外の backlog）は、ボードが最初に見た時刻から数える
+    $seen = json_read(BOARD_SEEN) ?? []; $seenBefore = $seen;
+    foreach ($items as &$it) {
+        if (!isset($age[$it['id']])) $age[$it['id']] = $seen[$folder][$it['id']] ??= time();
+        $it['days'] = board_days_since($age[$it['id']], $today0);
+    }
     unset($it);
+    if ($seen !== $seenBefore) json_write(BOARD_SEEN, $seen);
     $cur = is_file("$dir/.ai-docs/CURRENT.md") ? str_replace("\r", '', (string)file_get_contents("$dir/.ai-docs/CURRENT.md")) : '';
     $purpose = ''; $title = null;
     foreach (['AGENTS.md', 'CLAUDE.md'] as $cf) {
@@ -159,14 +178,25 @@ function board_scan(): array {
     $fresh = [];
     $names = null;
     $projects = []; $others = [];
+    // ルート直下と、まとめ用のフォルダ（.ai-docs・*.pj・FROZEN.md を持たず、中に backlog のあるプロジェクトがある）の中を1段
+    $dirs = [];
     foreach (glob($root . '/*', GLOB_ONLYDIR) ?: [] as $dir) {
-        $folder = basename($dir);
-        if (str_starts_with($folder, '_') || str_starts_with($folder, '.') || !board_valid_folder($folder)) continue;
+        $b = basename($dir);
+        if (str_starts_with($b, '_') || str_starts_with($b, '.') || !board_valid_folder($b)) continue;
+        $dirs[$b] = $dir;
+        if (is_dir("$dir/.ai-docs") || is_dir("$dir/.claude-codex") || is_file("$dir/FROZEN.md") || isset(BOARD_SKIP[$b]) || glob("$dir/*.pj")) continue;
+        foreach (glob("$dir/*/.ai-docs/backlog.md") ?: [] as $bl) {
+            $c = basename(dirname($bl, 2));
+            if (!str_starts_with($c, '_') && board_valid_folder("$b/$c")) $dirs["$b/$c"] = dirname($bl, 2);
+        }
+    }
+    foreach ($dirs as $folder => $dir) {
+        $folder = (string)$folder;
         $pj = null; $host = null;
         foreach (glob("$dir/*.pj") ?: [] as $m) {
             if (preg_match('/^([^@]+)(?:@(.+))?\.pj$/', basename($m), $a)) { $pj = $a[1]; $host = $a[2] ?? null; }
         }
-        $base = ['folder' => $folder, 'pj' => $pj, 'host' => $host];
+        $base = ['folder' => $folder, 'pj' => $pj, 'host' => $host, 'group' => str_contains($folder, '/') ? dirname($folder) : null];
         if (isset(BOARD_SKIP[$folder])) { $others[] = $base + ['name' => $folder, 'state' => 'skip', 'note' => BOARD_SKIP[$folder]]; continue; }
         if (is_file("$dir/FROZEN.md")) { $others[] = $base + ['name' => $folder, 'state' => 'frozen', 'note' => trim(str_replace("\r", '', (string)file_get_contents("$dir/FROZEN.md")))]; continue; }
         if (is_dir("$dir/.claude-codex") && !is_dir("$dir/.ai-docs")) { $others[] = $base + ['name' => $folder, 'state' => 'legacy', 'note' => '旧形式（.claude-codex）']; continue; }
@@ -182,7 +212,8 @@ function board_scan(): array {
             $data['lastDays'] = board_days_since((int)trim(board_git($dir, ['log', '-1', '--format=%ct'])) ?: null, $today0);
         }
         $fresh[$folder] = ['key' => $key, 'data' => $data];
-        $name = $data['pjName'] ?? $data['title'] ?? $folder;
+        // まとめ用のフォルダの中のもの（実験のランなど）は、見出しより子フォルダの名前のほうが見分けやすい
+        $name = $data['pjName'] ?? (str_contains($folder, '/') ? basename($folder) : null) ?? $data['title'] ?? $folder;
         $projects[] = $base + ['name' => $name] + array_diff_key($data, ['title' => 1, 'pjName' => 1]);
     }
     if ($fresh !== $cache) json_write(BOARD_CACHE, $fresh);
@@ -194,8 +225,8 @@ function board_scan(): array {
 /** 投稿の一覧（まだ Claude が取り込んでいないもの）。folder → [{file, kind, target, ...}] */
 function board_inbox_list(): array {
     $out = [];
-    foreach (glob(BOARD_INBOX_DIR . '/*', GLOB_ONLYDIR) ?: [] as $d) {
-        $folder = basename($d);
+    foreach (array_merge(glob(BOARD_INBOX_DIR . '/*', GLOB_ONLYDIR) ?: [], glob(BOARD_INBOX_DIR . '/*/*', GLOB_ONLYDIR) ?: []) as $d) {
+        $folder = substr(str_replace('\\', '/', $d), strlen(BOARD_INBOX_DIR) + 1);
         if (!board_valid_folder($folder)) continue;
         foreach (glob("$d/*.md") ?: [] as $f) {
             $t = str_replace("\r", '', (string)file_get_contents($f));
@@ -280,7 +311,7 @@ function board_prefs_save(array $prefs): bool {
 }
 
 function board_icon_path(string $folder): string {
-    return BOARD_ICON_DIR . '/' . $folder . '.png';
+    return BOARD_ICON_DIR . '/' . str_replace('/', '__', $folder) . '.png';
 }
 
 /** アイコンの版（キャッシュよけ）。なければ null */
