@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ja" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ボード モック — コマタイマー</title>
+<!-- github/ 配下のプロジェクトの .ai-docs/backlog.md を横断して見るタブの案（A〜D）。データは board-data.js（実データ。コミットしない） -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+    --bg: #f2f5ec; --card: #fff; --soft: #eef3e6; --input: #f4f7ef; --border: #e2e9d6;
+    --text: #34402d; --muted: #7d8a73; --dim: #a9b39f;
+    --accent: #4f9e3c; --on-accent: #fff; --highlight: #e9824f;
+    --shadow: 0 2px 8px rgba(63,122,48,.07);
+    --l-ai: #4f9e3c; --l-ai-bg: #e3f1dc;
+    --l-ask: #e9824f; --l-ask-bg: #fdebe0;
+    --l-design: #3f86c7; --l-design-bg: #e1eef9;
+    --l-me: #c95a8a; --l-me-bg: #f8e3ec;
+    --l-wait: #a9b39f; --l-wait-bg: #eef1ea;
+    --l-hold: #c9cfc2; --l-hold-bg: #f3f5f0;
+}
+[data-theme="dark"] {
+    --bg: #161b14; --card: #1f261c; --soft: #2a3326; --input: #283124; --border: #333e2e;
+    --text: #e4ebdc; --muted: #9aa891; --dim: #5f6b57;
+    --accent: #7cc561; --on-accent: #142010; --highlight: #f0956a;
+    --shadow: 0 2px 8px rgba(0,0,0,.3);
+    --l-ai: #7cc561; --l-ai-bg: rgba(124,197,97,.16);
+    --l-ask: #f0956a; --l-ask-bg: rgba(240,149,106,.16);
+    --l-design: #7ab8d9; --l-design-bg: rgba(122,184,217,.16);
+    --l-me: #e38bb0; --l-me-bg: rgba(227,139,176,.16);
+    --l-wait: #6f7b66; --l-wait-bg: rgba(111,123,102,.18);
+    --l-hold: #4a5444; --l-hold-bg: rgba(74,84,68,.25);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: "Zen Kaku Gothic New", system-ui, sans-serif; font-size: 14px; line-height: 1.6; }
+button, select { font: inherit; color: inherit; cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.switcher { position: sticky; top: 0; z-index: 50; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 16px; background: #111; color: #eee; font-family: system-ui, sans-serif; font-size: 13px; }
+.switcher button { background: #2a2a2a; border: 1px solid #444; border-radius: 6px; padding: 5px 12px; color: #eee; }
+.switcher button[aria-pressed="true"] { background: #eee; color: #111; border-color: #eee; font-weight: 700; }
+.switcher .sp { flex: 1; }
+
+.hd { background: var(--card); border-bottom: 1px solid var(--border); }
+.hd__in { max-width: 1040px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.hd__logo { font-weight: 900; color: var(--accent); }
+.hd__nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.hd__nav a { padding: 4px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+.hd__nav a.is-active { background: var(--soft); color: var(--text); font-weight: 700; }
+
+.wrap { max-width: 1040px; margin: 0 auto; padding: 20px 16px 80px; }
+.page-hd { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.page-hd h1 { font-size: 20px; font-weight: 900; }
+.page-hd .sub { color: var(--muted); font-size: 12px; }
+.page-hd .tools { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.page-hd select { border: 1px solid var(--border); background: var(--card); border-radius: 8px; padding: 3px 8px; font-size: 12px; }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+
+/* レーンの共通部品 */
+.lane-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.lane-pill b { font-size: 13px; font-weight: 900; }
+.lp-ai { background: var(--l-ai-bg); color: var(--l-ai); } .lp-ask { background: var(--l-ask-bg); color: var(--l-ask); }
+.lp-design { background: var(--l-design-bg); color: var(--l-design); } .lp-me { background: var(--l-me-bg); color: var(--l-me); }
+.lp-wait { background: var(--l-wait-bg); color: var(--muted); } .lp-hold { background: var(--l-hold-bg); color: var(--muted); }
+.lanebar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--soft); gap: 2px; }
+.lanebar i { display: block; height: 100%; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin: 0 0 14px; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.stale { font-size: 11px; font-weight: 700; color: var(--highlight); }
+
+/* A: カード */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.pcard { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; border: 1px solid var(--border); transition: transform .12s, border-color .12s; }
+.pcard:hover { transform: translateY(-2px); border-color: var(--accent); }
+.pcard__top { display: flex; align-items: flex-start; gap: 10px; }
+.pcard__name { font-weight: 900; font-size: 15px; line-height: 1.35; }
+.pcard__label { font-size: 11px; color: var(--muted); }
+.pcard__total { margin-left: auto; text-align: right; line-height: 1; }
+.pcard__total b { font-size: 28px; font-weight: 900; }
+.pcard__total small { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+.pcard__chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.pcard__foot { display: flex; gap: 8px; font-size: 11px; color: var(--muted); align-items: center; }
+.pcard__foot .prog { color: var(--accent); font-weight: 700; }
+.empty-row { margin-top: 16px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.empty-row span { border: 1px dashed var(--border); border-radius: 999px; padding: 2px 10px; }
+
+/* B: マトリクス */
+.mx { width: 100%; border-collapse: separate; border-spacing: 4px; }
+.mx th { font-size: 11px; color: var(--muted); font-weight: 700; text-align: center; padding: 2px; }
+.mx th.pj { text-align: left; }
+.mx td.pj { font-weight: 700; padding: 6px 8px; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.mx td.pj small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+.mx td.c button { width: 100%; height: 40px; border-radius: 8px; border: 1px solid transparent; font-weight: 900; font-size: 16px; background: var(--soft); color: var(--dim); }
+.mx td.c button.has:hover { border-color: var(--text); }
+.mx td.c button:disabled { cursor: default; font-weight: 400; font-size: 12px; }
+.mx td.sum { text-align: center; font-weight: 900; color: var(--muted); }
+.mx tfoot td { font-size: 12px; color: var(--muted); text-align: center; font-weight: 700; }
+
+/* C: いまできること */
+.buckets { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+.bucket { padding: 16px; border-top: 6px solid var(--c); }
+.bucket__hd { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.bucket__hd h2 { font-size: 15px; font-weight: 900; }
+.bucket__hd b { margin-left: auto; font-size: 32px; font-weight: 900; color: var(--c); line-height: 1; }
+.bucket__lead { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.bucket ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.bucket li button { width: 100%; text-align: left; background: var(--soft); border: 1px solid transparent; border-radius: 10px; padding: 8px 10px; display: block; }
+.bucket li button:hover { border-color: var(--c); }
+.bucket__pj { display: flex; gap: 8px; align-items: baseline; font-weight: 700; }
+.bucket__pj span { margin-left: auto; font-weight: 900; color: var(--c); }
+.bucket__peek { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sec-title { font-size: 13px; font-weight: 900; margin: 22px 0 8px; color: var(--muted); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chips button { border: 1px solid var(--border); background: var(--card); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.chips button b { color: var(--l-design); margin-left: 4px; }
+
+/* D: 鮮度 */
+.forgot { padding: 14px 16px; margin-bottom: 14px; }
+.forgot h2 { font-size: 14px; font-weight: 900; margin-bottom: 8px; }
+.forgot ol { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.forgot li button { width: 100%; display: flex; gap: 10px; align-items: center; background: transparent; border: 0; border-radius: 8px; padding: 5px 6px; text-align: left; }
+.forgot li button:hover { background: var(--soft); }
+.forgot .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.forgot .d { font-weight: 900; color: var(--highlight); white-space: nowrap; }
+.forgot .p { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.fresh { padding: 8px 16px 14px; }
+.fresh__row { display: grid; grid-template-columns: minmax(140px, 220px) 1fr auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); }
+.fresh__row:first-child { border-top: 0; }
+.fresh__name { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; border: 0; text-align: left; }
+.fresh__track { position: relative; height: 22px; }
+.fresh__track::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: var(--border); }
+.fresh__dot { position: absolute; top: 4px; width: 14px; height: 14px; border-radius: 50%; transform: translateX(-50%); border: 2px solid var(--card); }
+.fresh__axis { display: grid; grid-template-columns: minmax(140px, 220px) 1fr auto; gap: 12px; font-size: 10px; color: var(--muted); padding-top: 6px; }
+.fresh__axis div:nth-child(2) { display: flex; justify-content: space-between; }
+.fresh__cnt { display: flex; gap: 4px; }
+
+/* その他のフォルダ */
+.others { margin-top: 28px; font-size: 12px; color: var(--muted); }
+.others summary { cursor: pointer; font-weight: 700; }
+.others ul { list-style: none; margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; }
+.others li b { color: var(--text); font-weight: 500; }
+
+/* 詳細（全案で共通） */
+.dlg { border: 1px solid var(--border); border-radius: 16px; padding: 0; width: min(94vw, 640px); max-height: 86vh; background: var(--card); color: var(--text); margin: auto; }
+.dlg::backdrop { background: rgba(0,0,0,.4); }
+.dlg__hd { position: sticky; top: 0; background: var(--card); padding: 16px 18px 10px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-start; }
+.dlg__hd h2 { font-size: 16px; font-weight: 900; line-height: 1.35; }
+.dlg__hd small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+.dlg__hd button { margin-left: auto; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 2px 10px; }
+.dlg__body { padding: 8px 18px 18px; }
+.dlg__prog { font-size: 12px; background: var(--soft); border-radius: 10px; padding: 8px 10px; margin-top: 10px; }
+.dlg__prog b { color: var(--accent); }
+.dlg__lane { font-size: 12px; font-weight: 900; margin: 16px 0 6px; display: flex; align-items: center; gap: 6px; }
+.it { border: 1px solid var(--border); border-radius: 12px; margin: 6px 0; overflow: hidden; }
+.it summary { list-style: none; cursor: pointer; padding: 9px 12px; display: flex; gap: 8px; align-items: baseline; }
+.it summary::-webkit-details-marker { display: none; }
+.it summary:hover { background: var(--soft); }
+.it__id { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+.it__t { flex: 1; font-weight: 700; }
+.it__d { font-size: 11px; color: var(--muted); flex: none; }
+.it__d.is-old { color: var(--highlight); font-weight: 700; }
+.it__body { padding: 0 12px 12px 12px; font-size: 13px; }
+.it__body dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
+.it__body dt { font-size: 11px; font-weight: 700; color: var(--muted); padding-top: 2px; white-space: nowrap; }
+.it__body dd { overflow-wrap: anywhere; }
+.it__body code { font-size: 12px; background: var(--soft); padding: 0 4px; border-radius: 4px; }
+.it__act { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.it__act button { font-size: 12px; border: 1px solid var(--border); background: var(--card); border-radius: 8px; padding: 4px 10px; }
+.it__act button.is-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+.it__ask { margin-top: 10px; background: var(--l-ask-bg); border-radius: 10px; padding: 8px 10px; }
+.it__ask .opts { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.it__ask .opts button { border: 1px solid var(--l-ask); color: var(--l-ask); background: var(--card); border-radius: 999px; padding: 2px 12px; font-size: 12px; }
+.it__ask textarea { width: 100%; min-height: 54px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--card); color: var(--text); font: inherit; font-size: 13px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.is-on { opacity: 1; }
+
+@media (max-width: 600px) {
+    .fresh__row, .fresh__axis { grid-template-columns: 110px 1fr; }
+    .fresh__cnt, .fresh__axis div:nth-child(3) { display: none; }
+    .mx td.pj { max-width: 120px; }
+}
+</style>
+</head>
+<body>
+<div class="switcher">
+    <span>ボードの案:</span>
+    <button data-v="A" aria-pressed="true">A プロジェクトのカード</button>
+    <button data-v="B" aria-pressed="false">B 表（マトリクス）</button>
+    <button data-v="C" aria-pressed="false">C いまできること</button>
+    <button data-v="D" aria-pressed="false">D 放置と鮮度</button>
+    <span class="sp"></span>
+    <button id="theme">ダーク / ライト</button>
+</div>
+<header class="hd"><div class="hd__in">
+    <span class="hd__logo">コマタイマー</span>
+    <nav class="hd__nav"><a>タイマー</a><a>Tier</a><a class="is-active">ボード</a><a>統計</a><a>カレンダー</a><a>設定</a><a>使い方</a></nav>
+</div></header>
+
+<main class="wrap">
+    <div class="page-hd">
+        <h1 id="view-title">プロジェクトのやること</h1>
+        <span class="sub" id="gen"></span>
+        <span class="tools" id="tools"></span>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div id="view"></div>
+    <details class="others" id="others"></details>
+</main>
+
+<dialog class="dlg" id="dlg"><div class="dlg__hd"><h2 id="dlg-title"></h2><button id="dlg-close">閉じる</button></div><div class="dlg__body" id="dlg-body"></div></dialog>
+<div class="toast" id="toast"></div>
+
+<script src="board-data.js"></script>
+<script>
+const B = window.BOARD;
+const LANES = {
+    ai:     { label: 'Claudeで進む', short: 'Claude' },
+    ask:    { label: '答えれば進む', short: '答える' },
+    design: { label: '決め事から',   short: '決める' },
+    me:     { label: '自分の作業',   short: '自分' },
+    wait:   { label: '待ち',         short: '待ち' },
+    hold:   { label: '保留',         short: '保留' },
+};
+const ORDER = ['ai', 'ask', 'design', 'me', 'wait', 'hold'];
+const STALE = 14;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const shortName = p => p.name.replace(/（.*?）/g, '').trim();
+const label = p => p.pj ? 'pj:' + p.pj : p.folder + '（ID 未設定）';
+const count = (p, lane) => p.items.filter(i => i.lane === lane).length;
+const active = p => p.items.filter(i => i.lane !== 'hold').length;
+const days = d => d == null ? '—' : d === 0 ? '今日' : d + '日前';
+const withItems = B.projects.filter(p => p.items.length);
+const noItems = B.projects.filter(p => !p.items.length);
+
+document.getElementById('gen').textContent = `${B.generated} 時点・${withItems.length} プロジェクト・${B.projects.reduce((n, p) => n + p.items.length, 0)} 件`;
+document.getElementById('legend').innerHTML = ORDER.map(l => `<span><i style="background:var(--l-${l})"></i>#${l} ${LANES[l].label}</span>`).join('');
+
+function laneBar(p) {
+    const total = p.items.length || 1;
+    return `<div class="lanebar" aria-hidden="true">${ORDER.map(l => { const n = count(p, l); return n ? `<i style="width:${n / total * 100}%;background:var(--l-${l})"></i>` : ''; }).join('')}</div>`;
+}
+function pill(l, n) { return `<span class="lane-pill lp-${l}">${LANES[l].short} <b class="num">${n}</b></span>`; }
+function staleOf(p) { return p.lastDays >= STALE && (count(p, 'ask') + count(p, 'me') + count(p, 'ai')) > 0; }
+
+/* ---------- 詳細 ---------- */
+const dlg = document.getElementById('dlg');
+document.getElementById('dlg-close').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+function openDetail(p, onlyLane) {
+    document.getElementById('dlg-title').innerHTML = `${esc(shortName(p))}${onlyLane ? ` <span class="lane-pill lp-${onlyLane}">${LANES[onlyLane].label}</span>` : ''}<small>${esc(label(p))} ・ 最後のコミット ${days(p.lastDays)}</small>`;
+    let h = '';
+    if (p.inProgress.length) h += `<div class="dlg__prog"><b>進行中</b><br>${p.inProgress.map(md).join('<br>')}</div>`;
+    for (const l of ORDER) {
+        if (onlyLane && l !== onlyLane) continue;
+        const its = p.items.filter(i => i.lane === l);
+        if (!its.length) continue;
+        h += `<div class="dlg__lane"><span class="lane-pill lp-${l}">#${l}</span>${LANES[l].label} ${its.length}件</div>`;
+        h += its.map(i => itemHtml(p, i)).join('');
+    }
+    document.getElementById('dlg-body').innerHTML = h || '<p style="padding:20px 0;color:var(--muted)">やることはありません。忘れてOKです。</p>';
+    dlg.showModal();
+}
+function itemHtml(p, i) {
+    const rows = i.lines.filter(([k]) => !['問い', '案'].includes(k)).map(([k, v]) => `<dt>${esc(k || '・')}</dt><dd>${md(v)}</dd>`).join('');
+    const q = i.lines.find(([k]) => k === '問い'), opts = i.lines.find(([k]) => k === '案');
+    const wait = i.wait.length ? `<dt>待ち先</dt><dd>${i.wait.map(esc).join(', ')}</dd>` : '';
+    let ask = '';
+    if (i.lane === 'ask') ask = `<div class="it__ask"><b>問い</b> ${md(q ? q[1] : '（問いが書かれていない）')}
+        ${opts ? `<div class="opts">${opts[1].split('/').map(o => `<button type="button">${esc(o.trim())}</button>`).join('')}</div>` : ''}
+        <textarea placeholder="自由に答える（受付箱に送られ、次にこのプロジェクトを開いた Claude が取り込む）"></textarea>
+        <div class="it__act"><button class="is-primary" data-toast="回答を受付箱に送りました（モック）">回答を送る</button></div></div>`;
+    const act = i.lane === 'ai' ? `<div class="it__act"><button class="is-primary" data-copy="${esc(p.folder)}|${esc(i.id)}">Claude で進めるコマンドをコピー</button></div>` : '';
+    return `<details class="it"><summary><span class="it__id">${esc(i.id)}</span><span class="it__t">${md(i.title)}</span><span class="it__d${i.days >= STALE ? ' is-old' : ''}">${days(i.days)}</span></summary>
+        <div class="it__body"><dl>${rows}${wait}</dl>${ask}${act}</div></details>`;
+}
+document.addEventListener('click', e => {
+    const c = e.target.closest('[data-copy]');
+    if (c) { const [f, id] = c.dataset.copy.split('|'); const cmd = `cd C:\\xampp\\htdocs\\github\\${f} && claude "${id} を進めて"`; navigator.clipboard?.writeText(cmd); toast('コピーしました: ' + cmd); }
+    const t = e.target.closest('[data-toast]'); if (t) toast(t.dataset.toast);
+    const o = e.target.closest('[data-open]'); if (o) { const [f, l] = o.dataset.open.split('|'); openDetail(B.projects.find(p => p.folder === f), l || null); }
+});
+let tt; function toast(s) { const el = document.getElementById('toast'); el.textContent = s; el.classList.add('is-on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('is-on'), 2200); }
+
+/* ---------- 並べ替え ---------- */
+let sortKey = 'active';
+const SORTS = { active: ['やることが多い順', (a, b) => active(b) - active(a)], stale: ['放置している順', (a, b) => (b.lastDays ?? 0) - (a.lastDays ?? 0)], ai: ['Claude で進む順', (a, b) => count(b, 'ai') - count(a, 'ai')], name: ['名前順', (a, b) => shortName(a).localeCompare(shortName(b), 'ja')] };
+function sortTool() {
+    return `並べ替え <select id="sort">${Object.entries(SORTS).map(([k, [l]]) => `<option value="${k}"${k === sortKey ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+}
+const sorted = () => [...withItems].sort(SORTS[sortKey][1]);
+
+/* ---------- A: カード ---------- */
+function viewA() {
+    const cards = sorted().map(p => `<button class="card pcard" data-open="${esc(p.folder)}|">
+        <div class="pcard__top"><div><div class="pcard__name">${esc(shortName(p))}</div><div class="pcard__label">${esc(label(p))}</div></div>
+            <div class="pcard__total"><b class="num">${active(p)}</b><small>件（保留を除く）</small></div></div>
+        ${laneBar(p)}
+        <div class="pcard__chips">${['ai', 'ask', 'design', 'me'].filter(l => count(p, l)).map(l => pill(l, count(p, l))).join('')}${count(p, 'wait') + count(p, 'hold') ? `<span class="lane-pill lp-hold">待ち・保留 <b class="num">${count(p, 'wait') + count(p, 'hold')}</b></span>` : ''}</div>
+        <div class="pcard__foot">${p.inProgress.length ? '<span class="prog">● 進行中あり</span>' : ''}<span>最後のコミット ${days(p.lastDays)}</span>${staleOf(p) ? `<span class="stale">${p.lastDays}日動いていない</span>` : ''}</div>
+    </button>`).join('');
+    return `<div class="grid">${cards}</div>` + (noItems.length ? `<div class="empty-row">やることなし（忘れてOK）: ${noItems.map(p => `<span>${esc(shortName(p))}</span>`).join('')}</div>` : '');
+}
+
+/* ---------- B: 表 ---------- */
+function viewB() {
+    const max = Math.max(...withItems.flatMap(p => ORDER.map(l => count(p, l))));
+    const cell = (p, l) => { const n = count(p, l); if (!n) return `<td class="c"><button disabled>·</button></td>`;
+        const a = .25 + .75 * n / max; return `<td class="c"><button class="has num" data-open="${esc(p.folder)}|${l}" style="background:color-mix(in srgb, var(--l-${l}) ${Math.round(a * 100)}%, var(--card));color:${a > .55 ? '#fff' : 'var(--text)'}" aria-label="${esc(shortName(p))} ${LANES[l].label} ${n}件">${n}</button></td>`; };
+    const rows = sorted().map(p => `<tr><td class="pj">${esc(shortName(p))}<small>${esc(label(p))} ・ ${days(p.lastDays)}${staleOf(p) ? ' ・ <span class="stale">放置</span>' : ''}</small></td>${ORDER.map(l => cell(p, l)).join('')}<td class="sum num">${active(p)}</td></tr>`).join('');
+    const tot = ORDER.map(l => `<td class="num">${withItems.reduce((n, p) => n + count(p, l), 0)}</td>`).join('');
+    return `<div class="card" style="padding:10px;overflow-x:auto"><table class="mx"><thead><tr><th class="pj">プロジェクト</th>${ORDER.map(l => `<th><span class="lane-pill lp-${l}">${LANES[l].short}</span></th>`).join('')}<th>計</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td></td>${tot}<td></td></tr></tfoot></table></div>`;
+}
+
+/* ---------- C: いまできること ---------- */
+function bucket(l, title, lead) {
+    const list = withItems.filter(p => count(p, l)).sort((a, b) => count(b, l) - count(a, l));
+    const total = list.reduce((n, p) => n + count(p, l), 0);
+    return `<section class="card bucket" style="--c:var(--l-${l})"><div class="bucket__hd"><h2>${title}</h2><b class="num">${total}</b></div><p class="bucket__lead">${lead}</p>
+        <ul>${list.map(p => `<li><button data-open="${esc(p.folder)}|${l}"><div class="bucket__pj">${esc(shortName(p))}<span class="num">${count(p, l)}</span></div><div class="bucket__peek">${p.items.filter(i => i.lane === l).slice(0, 2).map(i => esc(i.title.replace(/`/g, ''))).join(' ／ ')}</div></button></li>`).join('')}</ul></section>`;
+}
+function viewC() {
+    const des = withItems.filter(p => count(p, 'design')).sort((a, b) => count(b, 'design') - count(a, 'design'));
+    const wh = withItems.filter(p => count(p, 'wait') + count(p, 'hold'));
+    return `<div class="buckets">
+        ${bucket('ai', 'トークンがあるとき', 'Claude に渡せばそのまま進む')}
+        ${bucket('ask', '答えるだけ', '問いに答えると Claude が進められる（スマホからも答えられる）')}
+        ${bucket('me', '手を動かす', '実機確認・管理画面など、自分にしかできないこと')}
+    </div>
+    <h3 class="sec-title">決め事から（腰を据えて考えるもの）</h3>
+    <div class="chips">${des.map(p => `<button data-open="${esc(p.folder)}|design">${esc(shortName(p))}<b class="num">${count(p, 'design')}</b></button>`).join('')}</div>
+    <h3 class="sec-title">待ち・保留</h3>
+    <div class="chips">${wh.map(p => `<button data-open="${esc(p.folder)}|">${esc(shortName(p))} <span style="color:var(--muted)">待ち ${count(p, 'wait')} ・ 保留 ${count(p, 'hold')}</span></button>`).join('')}</div>`;
+}
+
+/* ---------- D: 放置と鮮度 ---------- */
+function viewD() {
+    const forgot = withItems.flatMap(p => p.items.filter(i => ['ai', 'ask', 'me'].includes(i.lane) && i.days >= STALE).map(i => ({ p, i }))).sort((a, b) => b.i.days - a.i.days);
+    const MAX = 60;
+    const rows = [...withItems].sort((a, b) => (b.lastDays ?? 0) - (a.lastDays ?? 0)).map(p => {
+        const dots = p.items.filter(i => i.lane !== 'hold').map(i => `<span class="fresh__dot" title="${esc(i.id)} ${days(i.days)}" style="left:${Math.min(i.days, MAX) / MAX * 100}%;background:var(--l-${i.lane})"></span>`).join('');
+        return `<div class="fresh__row"><button class="fresh__name" data-open="${esc(p.folder)}|">${esc(shortName(p))}<br><small style="color:var(--muted);font-weight:400">最後のコミット ${days(p.lastDays)}</small></button>
+            <div class="fresh__track">${dots}</div><div class="fresh__cnt">${['ai', 'ask', 'me'].filter(l => count(p, l)).map(l => pill(l, count(p, l))).join('')}</div></div>`;
+    }).join('');
+    return `<section class="card forgot"><h2>忘れていそうなもの（Claude・答える・自分の作業で ${STALE} 日以上動いていない）</h2>
+        <ol>${forgot.slice(0, 12).map(({ p, i }) => `<li><button data-open="${esc(p.folder)}|${i.lane}"><span class="lane-pill lp-${i.lane}">${LANES[i.lane].short}</span><span class="t">${md(i.title)}</span><span class="p">${esc(shortName(p))}</span><span class="d num">${i.days}日</span></button></li>`).join('')}</ol>
+        ${forgot.length > 12 ? `<p style="font-size:12px;color:var(--muted);margin-top:6px">ほか ${forgot.length - 12} 件</p>` : ''}</section>
+    <section class="card fresh"><div class="fresh__axis"><div></div><div><span>今日</span><span>30日</span><span>60日以上</span></div><div></div></div>${rows}</section>
+    <p style="font-size:11px;color:var(--muted);margin-top:8px">点 = 項目1つ。右にあるほど、その項目の行が長く動いていない（git の最終変更日）。色はレーン。</p>`;
+}
+
+/* ---------- その他のフォルダ ---------- */
+function others() {
+    const g = { frozen: '凍結', skip: 'プロジェクトにしない', legacy: '未移行（.claude-codex）' };
+    const o = B.others;
+    return `<summary>そのほかのフォルダ ${o.length} 件（凍結 ${o.filter(x => x.state === 'frozen').length} ・ 未移行 ${o.filter(x => x.state === 'legacy').length} ・ 対象外 ${o.filter(x => x.state === 'skip').length}）</summary>
+        <ul>${o.map(x => `<li><b>${esc(shortName(x))}</b> ・ ${g[x.state]} ・ ${days(x.lastDays)}</li>`).join('')}</ul>`;
+}
+
+/* ---------- 切り替え ---------- */
+const VIEWS = { A: ['プロジェクトのやること', viewA, true], B: ['プロジェクト × レーン', viewB, true], C: ['いまできること', viewC, false], D: ['放置と鮮度', viewD, false] };
+let cur = 'A';
+function render() {
+    const [t, fn, canSort] = VIEWS[cur];
+    document.getElementById('view-title').textContent = t;
+    document.getElementById('tools').innerHTML = canSort ? sortTool() : '';
+    document.getElementById('view').innerHTML = fn();
+    document.getElementById('others').innerHTML = others();
+    const s = document.getElementById('sort'); if (s) s.onchange = () => { sortKey = s.value; render(); };
+}
+document.querySelectorAll('.switcher [data-v]').forEach(b => b.onclick = () => {
+    cur = b.dataset.v; document.querySelectorAll('.switcher [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); render();
+});
+document.getElementById('theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; };
+render();
+</script>
+</body>
+</html>

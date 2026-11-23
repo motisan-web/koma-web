@@ -83,6 +83,15 @@
 - 人間の入力は専用ページ `calendar.php`（ヘッダーのナビ「カレンダー」。トップのカレンダーとは別）。月表示で日付をクリックすると 既定 → 休み → 稼働 → 既定 と切り替わり、`api/timer.php` の `set_day_type`（`date` / `type`: `off` / `work` / `default`。slot 不要でログイン認証・既存の流儀）で保存する。見た目は、稼働（既定）= 無地、休み（曜日の既定）= 灰色・点線、休み（日付で登録）= 赤、稼働（日付で登録）= 緑。ラベル文字も付けて色だけに頼らない。
 - Claude からは `api/claude.php` の `calendar`（取得）/ `set_day_type`（登録・解除）。仕様は `specs/claude-api.md`。
 
+## ボード（`board.php`。プロジェクト横断の backlog ビュワー）
+- `includes/board.php` が `board_projects_dir`（config。既定は koma-web の1つ上）の各フォルダの `.ai-docs/backlog.md`・`CURRENT.md`・`CLAUDE.md`/`AGENTS.md` を読み取り専用で読む。記法の正本は `~/.claude/project-docs/RULES.md`。読めない行は `lane: none`（未分類）。
+- 結果は `data/board/cache.json` にプロジェクトごとに置き、HEAD（`.git` を直接読む）・各ファイルの更新時刻・今日の日付が同じなら git を呼ばない。git は `proc_open` で直接起動する（シェルを通さない）。
+- 項目の経過日数は `git blame` で ID の行を最後に変えたコミットの日付。メッセージに `Board-Ignore:` を含むコミット（記法の一括書き換えなど）は `--ignore-rev` で飛ばす。
+- 受付箱は `data/board/inbox/<フォルダ名>/*.md`（kind: idea / answer / result / move）。SessionStart フック（`session-start.sh`）が同じ場所を読み、そのプロジェクトの Claude が取り込んで消す。取り込まれるまでボードでは「送信済み」として To me などの数から外す。
+- アイコンは `data/board/icons/<フォルダ名>.png`（正方形の PNG、512px・400KB まで）。`api/board.php?icon=` で返す。非表示は `data/board/prefs.json`。凍結はそのプロジェクトのフォルダに `FROZEN.md` を書く（ボードが他のフォルダに書くのはこれだけ）。
+- スマホ（767px まで）は 1・2列目を引き出し、スレッドを全面に重ねる。見た目の元は `mock/board-chat.html`。
+- Xserver には未対応（git も他のフォルダもないため）。本番で使うときは PC で作ったスナップショットを送る形にする。
+
 ## フロントエンド（`assets/js/timer.js`）
 - `CFG.serverNow`: PHP がレンダリング時のサーバー時刻（ms）を出力。`_clockOffset = CFG.serverNow - Date.now()` でブラウザとのズレを補正し `liveElapsed` に使う。
 - `prevKey(date, slot)` は `"YYYYMMDD s スロット番号"` 形式（例: `"20260418s7"`）— CSS セレクター用。

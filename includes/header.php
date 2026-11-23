@@ -11,6 +11,10 @@ $navItems = [
     'settings' => ['label' => '設定',     'href' => '/settings.php'],
     'help'     => ['label' => '使い方',   'href' => '/help.php'],
 ];
+// ボードはローカル専用（本番には読むプロジェクトがない）
+if (function_exists('auth_is_local') && auth_is_local()) {
+    $navItems = array_slice($navItems, 0, 2, true) + ['board' => ['label' => 'ボード', 'href' => '/board.php']] + array_slice($navItems, 2, null, true);
+}
 ?>
 <header class="site-header">
     <div class="site-header__inner">
