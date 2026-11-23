@@ -819,19 +819,18 @@ function updateSummary() {
     renderStage(today);
 }
 
-// 週の状況（#T-011）。材料は includes/koma_stats.php の koma_week_status()（CFG.homeStats.week）。
-// 今日を除く今週の合計に今日の分を足して描く。規則を変えるときは PHP 側も直す:
-//   遅れ/進み = 今日を含む実績 − 1日の目標 × 日曜〜昨日の稼働日数（休みの曜日の作業は実績にだけ入る）
-//   必要ペース = (目標 − 実績) ÷ 残り稼働日（今日が稼働日なら今日を含む）
+// 週の状況（#T-011 / #T-025 / #T-026）。材料は includes/koma_stats.php の koma_week_status()（CFG.homeStats.week）。
+// 今日を除く今週の合計に今日の分を足して描く。規則を変えるときは PHP 側（koma_week_progress()）も直す:
+//   週の目標 = 日ごとの目標の合算（w.goal）。上書き（w.goalOverride）は別の行で出し、ペースには使わない
+//   差 = （昨日までの実績 − 昨日までの目標）＋ max(0, 今日の実績 − 今日の目標)。今日の目標に届くまでは前日までの差のまま
 let _weekHtml = '';
 function weekStatus(w, today) {
     const done = w.pastWeekTotal + today;
-    const rest = Math.max(0, w.goal - done);
-    const target = w.perDay * w.elapsedWorkDays;
     return {
-        done, rest, target,
-        diff: done - target,
-        need: rest > 0 && w.remainWorkDays > 0 ? rest / w.remainWorkDays : null,
+        done,
+        rest: Math.max(0, w.goal - done),
+        diff: (w.pastWeekTotal - w.pastTarget) + Math.max(0, today - w.todayGoal),
+        overrideRest: w.goalOverride == null ? null : Math.max(0, w.goalOverride - done),
     };
 }
 
@@ -840,28 +839,22 @@ function renderWeek(today) {
     const w  = CFG.homeStats?.week;
     if (!el || !w) return;
     const s = weekStatus(w, today);
-    const reached = s.rest <= 0;
+    const offWeek = w.workDays === 0;
     const rounded = Math.round(Math.abs(s.diff) * 10);
     const paceCls = rounded === 0 ? 'is-even' : (s.diff > 0 ? 'is-ahead' : 'is-behind');
-    const paceTxt = rounded === 0 ? 'ちょうど' : (s.diff > 0 ? `進み +${fmt1(s.diff)} コマ` : `遅れ −${fmt1(-s.diff)} コマ`);
-    // 休み・稼働は日付の例外 → 曜日の既定の順で PHP が決めて渡す（#T-014）。今週に稼働日がなければ1日の目標は0（ゼロ除算しない）
-    const todayOff = !!w.todayOff;
-    const offWeek  = w.workDays === 0;
-    let need = '';
-    if (!reached && !offWeek) {
-        need = w.remainWorkDays > 0
-            ? `残り稼働日 ${w.remainWorkDays}日${todayOff ? '（今日は休み）' : '（今日を含む）'}で 1日 <b>${fmt1(s.need)}</b> コマ必要`
-            : '今週の稼働日は終わりました';
-    }
-    const html = `<div class="week-stat__main">今週 <b>${fmt1(s.done)}</b> / ${w.goal} コマ`
-        + `<span class="week-stat__rest${reached ? ' is-reached' : ''}">${reached ? '達成' : `あと ${fmt1(s.rest)}`}</span></div>`
-        + `<div class="meter"><div class="meter__fill" style="width:${Math.min(100, s.done / w.goal * 100)}%"></div></div>`
-        + (offWeek
-            ? `<div class="week-stat__pace is-even">今週は休み</div>`
-              + `<div class="week-stat__note">稼働日がないので1日の目標は 0 コマ。休みの日の作業は実績にだけ入ります</div>`
-            : `<div class="week-stat__pace ${paceCls}">ペース <b>${paceTxt}</b></div>`
-              + `<div class="week-stat__note">昨日までの目標 ${fmt1(s.target)} コマ（1日 ${fmt1(w.perDay)} × 稼働 ${w.elapsedWorkDays}日）</div>`
-              + (need ? `<div class="week-stat__note">${need}</div>` : ''));
+    const paceTxt = rounded === 0 ? '足りている（ちょうど）' : (s.diff > 0 ? `足りている +${fmt1(s.diff)} コマ` : `足りていない −${fmt1(-s.diff)} コマ`);
+    const line = (label, goal, rest) => {
+        const reached = rest <= 0;
+        return `<div class="week-stat__main">${label} <b>${fmt1(s.done)}</b> / ${goal} コマ`
+            + `<span class="week-stat__rest${reached ? ' is-reached' : ''}">${reached ? '達成' : `あと ${fmt1(rest)}`}</span></div>`
+            + `<div class="meter"><div class="meter__fill" style="width:${goal > 0 ? Math.min(100, s.done / goal * 100) : 100}%"></div></div>`;
+    };
+    // 稼働日がない週は日ごとの目標の合算が 0 なので、実績だけを出す
+    let html = offWeek ? `<div class="week-stat__main">今週 <b>${fmt1(s.done)}</b> コマ</div>` : line('今週', w.goal, s.rest);
+    if (w.goalOverride != null) html += line('週の目標', w.goalOverride, s.overrideRest);
+    html += offWeek
+        ? `<div class="week-stat__pace is-even">今週は休み</div>`
+        : `<div class="week-stat__pace ${paceCls}">今日まで <b>${paceTxt}</b></div>`;
     if (html !== _weekHtml) el.innerHTML = _weekHtml = html;
 }
 

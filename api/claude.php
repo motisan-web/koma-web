@@ -7,15 +7,17 @@
  * 読み取り（GET ?action=...）
  *   day          ?date=YYYY-MM-DD（省略時は今日）  その日のコマ一覧と合計
  *   daily        ?from=&to=（省略時は今週の日曜〜今日。最大366日）  日別のコマ数
- *   week         ?date=（その日を含む週。省略時は今週）  日曜〜土曜の日別コマ数と合計・目標
+ *   week         ?date=（その日を含む週。省略時は今週）  日曜〜土曜の日別コマ数・日ごとの目標と合計・目標（合算と上書き）
  *   week_status  今週の状況（トップの「週の状況」と同じ値。koma_week_status + 今日の分）
  *   stats        ?from=&to=（省略時は今日を含む直近30日。最大366日）&project=（任意）  期間の集計とプロジェクト別
- *   calendar     ?from=&to=（省略時は今月。最大366日）  日ごとの休み/稼働（日付の例外 → 曜日の既定。#T-014）
+ *   calendar     ?from=&to=（省略時は今月。最大366日）  日ごとの休み/稼働と目標コマ数（日付の例外 → 曜日の既定。#T-014 / #T-025）
  *   tier         ?week=YYYY-MM-DD（週の始まり。省略時は作業日.md の今週）  Tier の状態（checks / memos / usage / ring。#T-022）
  * 更新（POST JSON）
  *   update_koma  {date, slot, name?, project_id?, silent?}  既存コマの作業内容・プロジェクト・静音タグだけ。
  *                コマの新規作成・移動・時間の編集・タイマー操作は受け付けない
- *   set_day_type {date, type}  日付の休み/稼働の登録・解除（type: off / work / default＝例外を消して曜日の既定に戻す。#T-014）
+ *   set_day_type {date, type, goal?}  日付の休み/稼働の登録・解除（type: off / work / default＝例外を消して曜日の既定に戻す。#T-014）。
+ *                goal はその日の目標コマ数（1〜24。type が work のときだけ。#T-025）
+ *   set_week_goal {week, goal}  週の目標の上書き（week は週の中のどの日でもよい＝その週の日曜に寄せる。goal は 1〜200、null で上書きを消す。#T-025）
  */
 
 require_once __DIR__ . '/../includes/data.php';
@@ -84,12 +86,24 @@ function claude_range($from, $to, string $defaultFrom, string $defaultTo): array
     return [$from, $to, $days];
 }
 
-/** その日が休みか（日付の例外 → 曜日の既定）。$calendar / $offDays は呼び出し側で1回だけ読み込んで渡す */
+/** その日が休みか（日付の例外 → 曜日の既定）と目標コマ数。$calendar / $offDays は呼び出し側で1回だけ読み込んで渡す */
 function claude_day_off(string $date, array $calendar, array $offDays): array {
+    $exc = $calendar[$date] ?? null;
     return [
-        'off'       => koma_day_is_off($date, $offDays, $calendar),
-        'exception' => $calendar[$date] ?? null,   // 'off' | 'work' | null（曜日の既定のまま）
+        'off'         => koma_day_is_off($date, $offDays, $calendar),
+        'exception'   => is_int($exc) ? 'work' : $exc,   // 'off' | 'work' | null（曜日の既定のまま）
+        'goal'        => koma_day_goal($date, $offDays, $calendar, koma_day_goal_default(load_config()['day_goal'] ?? null)),
+        'goal_custom' => is_int($exc),                    // その日の目標を日付で登録しているか
     ];
+}
+
+/** その週の目標（日ごとの目標の合算と上書き） */
+function claude_week_goal_view(string $start): array {
+    $cal = koma_calendar_load();
+    $offDays = koma_week_off_days(load_config()['week_off_days'] ?? null);
+    $sum = 0;
+    for ($i = 0; $i < 7; $i++) $sum += claude_day_off(claude_add_days($start, $i), $cal, $offDays)['goal'];
+    return ['goal' => $sum, 'goal_override' => koma_week_goals_load()[$start] ?? null];
 }
 
 /** コマ1つの応答用の形 */
@@ -140,6 +154,7 @@ switch ($action) {
             'date'        => $date,
             'off'         => $offInfo['off'],
             'off_exception' => $offInfo['exception'],
+            'goal'        => $offInfo['goal'],
             'koma'        => round($total, 2),
             'silent_koma' => round($silent, 2),
             'minutes'     => round($seconds / 60, 1),
@@ -163,19 +178,21 @@ switch ($action) {
         $start = koma_week_start($date);
         $cal = koma_calendar_load();
         $offDays = koma_week_off_days(load_config()['week_off_days'] ?? null);
-        $days = []; $total = 0.0; $workDays = 0;
+        $days = []; $total = 0.0; $workDays = 0; $goal = 0;
         for ($i = 0; $i < 7; $i++) {
             $d = claude_add_days($start, $i);
             $v = claude_day_sum($d);
             $total += $v;
             $o = claude_day_off($d, $cal, $offDays);
             if (!$o['off']) $workDays++;
-            $days[] = ['date' => $d, 'dow' => $i, 'koma' => round($v, 2), 'off' => $o['off'], 'off_exception' => $o['exception']];
+            $goal += $o['goal'];
+            $days[] = ['date' => $d, 'dow' => $i, 'koma' => round($v, 2), 'off' => $o['off'], 'off_exception' => $o['exception'], 'goal' => $o['goal'], 'goal_custom' => $o['goal_custom']];
         }
         claude_ok([
             'week_start' => $start,
             'week_end'   => claude_add_days($start, 6),
-            'goal'       => koma_week_goal(load_config()['week_goal'] ?? null),
+            'goal'       => $goal,                                         // 日ごとの目標の合算
+            'goal_override' => koma_week_goals_load()[$start] ?? null,     // 週の目標の上書き（なければ null）
             'work_days'  => $workDays,
             'total'      => round($total, 2),
             'days'       => $days,
@@ -190,20 +207,24 @@ switch ($action) {
             'today'                  => $today,
             'week_start'             => $w['weekStart'],
             'goal'                   => $w['goal'],
+            'goal_override'          => $w['goalOverride'],
+            'day_goal_default'       => $w['dayGoal'],
             'off_days'               => $w['offDays'],
             'today_off'              => $w['todayOff'],
+            'today_goal'             => $w['todayGoal'],
             'off_week'               => $p['offWeek'],
             'work_days'              => $w['workDays'],
-            'per_day'                => round($w['perDay'], 2),
-            'elapsed_work_days'      => $w['elapsedWorkDays'],
-            'remain_work_days'       => $w['remainWorkDays'],
+            'days'                   => $w['days'],
             'done'                   => round($p['done'], 2),
             'rest'                   => round($p['rest'], 2),
             'reached'                => $p['reached'],
-            'target_until_yesterday' => round($p['target'], 2),
+            'override_rest'          => $p['overrideRest'] === null ? null : round($p['overrideRest'], 2),
+            'override_reached'       => $p['overrideReached'],
+            'target_until_yesterday' => $w['pastTarget'],
+            'diff_until_yesterday'   => round($p['pastDiff'], 2),
+            'today_extra'            => round($p['todayExtra'], 2),
             'diff'                   => round($p['diff'], 2),
             'pace'                   => $p['pace'],
-            'need_per_day'           => $p['need'] === null ? null : round($p['need'], 2),
         ]);
     }
 
@@ -216,9 +237,9 @@ switch ($action) {
         $days = [];
         for ($d = $from; $d <= $to; $d = claude_add_days($d, 1)) {
             $o = claude_day_off($d, $cal, $offDays);
-            $days[] = ['date' => $d, 'dow' => (int)(new DateTime($d, $tz))->format('w'), 'off' => $o['off'], 'exception' => $o['exception']];
+            $days[] = ['date' => $d, 'dow' => (int)(new DateTime($d, $tz))->format('w'), 'off' => $o['off'], 'exception' => $o['exception'], 'goal' => $o['goal'], 'goal_custom' => $o['goal_custom']];
         }
-        claude_ok(['from' => $from, 'to' => $to, 'off_days' => $offDays, 'days' => $days]);
+        claude_ok(['from' => $from, 'to' => $to, 'off_days' => $offDays, 'day_goal_default' => koma_day_goal_default(load_config()['day_goal'] ?? null), 'days' => $days]);
     }
 
     case 'tier': {
@@ -303,16 +324,33 @@ switch ($action) {
 
     case 'set_day_type': {
         if ($method !== 'POST') claude_error('POST で呼んでください', 405);
-        $extra = array_diff(array_map('strval', array_keys($body)), ['action', 'date', 'type']);
-        if ($extra) claude_error('指定できるのは date / type だけです（未対応: ' . implode(', ', $extra) . '）');
+        $extra = array_diff(array_map('strval', array_keys($body)), ['action', 'date', 'type', 'goal']);
+        if ($extra) claude_error('指定できるのは date / type / goal だけです（未対応: ' . implode(', ', $extra) . '）');
         if (!isset($body['date'])) claude_error('date is required');
         $date = claude_date($body['date'], $today);
         $type = $body['type'] ?? null;
         if (!is_string($type) || !in_array($type, ['off', 'work', 'default'], true)) claude_error('type は off / work / default のいずれかです');
-        $err = koma_calendar_set($date, $type);
+        $goal = $body['goal'] ?? null;
+        if ($goal !== null && $type !== 'work') claude_error('goal は type が work のときだけ指定できます');
+        if ($goal !== null && koma_goal_int($goal, KOMA_DAY_GOAL_MIN, KOMA_DAY_GOAL_MAX) === null) claude_error('goal は ' . KOMA_DAY_GOAL_MIN . '〜' . KOMA_DAY_GOAL_MAX . ' の整数です');
+        $err = koma_calendar_set($date, $type, $goal);
         if ($err !== null) claude_error($err, 500);
         $o = claude_day_off($date, koma_calendar_load(), koma_week_off_days(load_config()['week_off_days'] ?? null));
-        claude_ok(['date' => $date, 'off' => $o['off'], 'exception' => $o['exception']]);
+        claude_ok(['date' => $date, 'off' => $o['off'], 'exception' => $o['exception'], 'goal' => $o['goal'], 'goal_custom' => $o['goal_custom']]);
+    }
+
+    case 'set_week_goal': {
+        if ($method !== 'POST') claude_error('POST で呼んでください', 405);
+        $extra = array_diff(array_map('strval', array_keys($body)), ['action', 'week', 'goal']);
+        if ($extra) claude_error('指定できるのは week / goal だけです（未対応: ' . implode(', ', $extra) . '）');
+        if (!isset($body['week'])) claude_error('week is required');
+        if (!array_key_exists('goal', $body)) claude_error('goal is required（上書きを消すときは null）');
+        $start = koma_week_start(claude_date($body['week'], $today));
+        $goal = $body['goal'];
+        if ($goal !== null && koma_goal_int($goal, KOMA_WEEK_GOAL_MIN, KOMA_WEEK_GOAL_MAX) === null) claude_error('goal は ' . KOMA_WEEK_GOAL_MIN . '〜' . KOMA_WEEK_GOAL_MAX . ' の整数か null です');
+        $err = koma_week_goal_set($start, $goal);
+        if ($err !== null) claude_error($err, 500);
+        claude_ok(['week_start' => $start] + claude_week_goal_view($start));
     }
 
     case 'update_koma': {

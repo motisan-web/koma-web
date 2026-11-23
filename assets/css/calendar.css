@@ -37,8 +37,32 @@
 .cal-legend__chip.is-default-off { background: var(--bg-soft); border-style: dashed; }
 .cal-legend__chip.is-off { background: var(--red-bg); border-color: var(--red); }
 .cal-legend__chip.is-work { background: var(--green-bg); border-color: var(--green); }
-#cal-error { margin-top: 12px; }
+.cal-day__goal { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.cal-day__goal.is-custom { color: var(--highlight); font-weight: 700; }
+.cal-day.is-selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+#cal-error, #cal-week-error { margin-top: 12px; }
+/* 日付の編集欄（#T-025）。クリックした日の下に開く */
+.cal-pop {
+    grid-column: 1 / -1; margin: 2px 0 6px; padding: 12px; border: 1px solid var(--border-focus); border-radius: var(--radius-sm);
+    background: var(--bg-soft); display: flex; flex-direction: column; gap: 10px;
+}
+.cal-pop__title { font-size: 14px; font-weight: 700; }
+.cal-pop__types, .cal-pop__goal { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.cal-pop .btn-secondary { font-size: 13px; padding: 6px 10px; }
+.cal-pop .btn-secondary.is-current { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.cal-pop__goal input { width: 72px; }
+.cal-pop__save { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+/* 週の目標の上書き（#T-025） */
+.cal-weeks { display: flex; flex-direction: column; gap: 8px; }
+.cal-week { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.cal-week__range { min-width: 92px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cal-week__sum { min-width: 92px; color: var(--text-muted); }
+.cal-week__sum b { color: var(--text); font-variant-numeric: tabular-nums; }
+.cal-week input { width: 100px; }
+.cal-week .btn-secondary { font-size: 12px; padding: 5px 10px; }
+.cal-week__state { font-size: 12px; color: var(--highlight); font-weight: 700; }
 @media (max-width: 480px) {
     .cal-grid { gap: 4px; }
     .cal-day { min-height: 56px; padding: 4px 5px; }
 }
+.cal-pop[hidden] { display: none; }

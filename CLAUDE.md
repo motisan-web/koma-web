@@ -24,6 +24,7 @@
 ├── settings.php      # Hook・基本設定ページ（週の目標・Claude 連携トークンの発行）
 ├── calendar.php      # カレンダー（休み・稼働日を日付単位で登録）
 ├── tier.php          # 今週の Tier（Vault の作業日.md を読む。状態は data/tier/）
+├── board.php         # ボード（全プロジェクトの backlog を横断して見る。ローカル専用）
 ├── help.php          # 使い方詳細
 ├── login.php         # ログイン・初回登録・ログアウト
 ├── api/
@@ -31,6 +32,7 @@
 │   ├── output.php    # マークダウン出力API
 │   ├── claude.php    # Claude 用API（トークン認証。読み取り・コマの中身の修正・休み登録・Tier の取得）
 │   ├── tier.php      # Tier の保存API（チェック・メモ・使用量・リングフィット）
+│   ├── board.php     # ボードの保存API（受付箱への投稿・アイコン・非表示・凍結）
 │   └── cron_check.php # cron 用。80分・100分の hook を送るだけ
 ├── includes/
 │   ├── header.php / footer.php
@@ -40,6 +42,7 @@
 │   ├── claude_token.php # Claude 用トークンの発行・照合（ハッシュだけ保存）
 │   ├── calendar.php  # 休み・稼働日の例外（data/calendar.json）
 │   ├── tier.php      # 作業日.md の読み取りと週ごとの状態（data/tier/）
+│   ├── board.php     # ボード: 各プロジェクトの backlog の読み取り・受付箱・アイコン（data/board/）
 │   ├── hook.php      # Hook 送信の共通関数
 │   ├── data.php      # JSON読み書き（ファイルロック付き）
 │   ├── user.php      # ユーザーコンテキスト

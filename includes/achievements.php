@@ -106,12 +106,12 @@ function achievements_build(array $daily, string $today): array {
     }
     $weekCount = $monthCount = $perfectCount = $stageCount = 0;
     $config   = load_config();
-    $stGoal   = koma_week_goal($config['week_goal'] ?? null);
+    $stGoal   = koma_day_goal_default($config['day_goal'] ?? null);
     $stOff    = koma_week_off_days($config['week_off_days'] ?? null);
     $stCal    = koma_calendar_load();
     foreach ($weeks as $w => $sum) {
         if ($sum >= ACH_WEEK_GOAL) { $weekCount++; $events["week30:$w"] = 'week30'; }
-        // ステージクリア（#T-015）: その週の全稼働日で1日の目標を達成。今週は稼働日が全部終わってから
+        // ステージクリア（#T-015 / #T-025）: その週の全稼働日でその日の目標を達成。今週は稼働日が全部終わってから
         if (koma_week_cleared($daily, $w, $stGoal, $stOff, $stCal)) { $stageCount++; $events["stage:$w"] = 'stage'; }
         // 皆勤: 日〜土の7日すべて1コマ以上（今週は土曜まで終わってから）
         if (count($weekDays[$w]) === 7 && min($weekDays[$w]) >= 1) { $perfectCount++; $events["perfect:$w"] = 'perfect'; }
@@ -132,7 +132,7 @@ function achievements_build(array $daily, string $today): array {
          'tip' => "<b>ウィークリー30</b><br><span class=\"tip__dim\">日〜土で30コマ</span><br>これまで {$weekCount}回<div class=\"tip__next\">"
             . ($weekKoma >= ACH_WEEK_GOAL ? '今週は獲得済み' : '今週 ' . ach_fmt($weekKoma) . ' コマ・あと <b>' . ach_fmt(ACH_WEEK_GOAL - $weekKoma) . '</b> コマ（土曜 24:00 まで）') . '</div>'],
         ['key' => 'stage', 'count' => $stageCount,
-         'tip' => "<b>ステージクリア</b><br><span class=\"tip__dim\">今週の稼働日すべてで1日の目標を達成</span><br>これまで {$stageCount}回<div class=\"tip__next\">"
+         'tip' => "<b>ステージクリア</b><br><span class=\"tip__dim\">今週の稼働日すべてでその日の目標を達成</span><br>これまで {$stageCount}回<div class=\"tip__next\">"
             . ($stageDone ? '今週は獲得済み' : '今週のステージ表示で進み具合を確認') . '</div>'],
         ['key' => 'month120', 'count' => $monthCount,
          'tip' => "<b>マンスリー120</b><br><span class=\"tip__dim\">1か月で120コマ</span><br>これまで {$monthCount}回<div class=\"tip__next\">"
@@ -182,17 +182,23 @@ function achievements_build(array $daily, string $today): array {
     }
 
     // ---- 連続（区切りの日数に届くたびに獲得） ----
+    // フルデイ3連は稼働日だけで数える（#T-020。休みの日は数えも途切れもしない）。今日が未達でも途切れにはしない
     $run = $fullRun = 0;
     foreach ($days as $ymd => $v) {
         $run = $v >= 1 ? $run + 1 : 0;
-        $fullRun = $v >= KOMA_DAY_TIERS[0]['min'] ? $fullRun + 1 : 0;
         foreach (ACH_STREAK_STEPS as $step) {
             if ($run > 0 && $run % $step === 0) $events["streak$step:$ymd"] = "streak$step";
         }
-        if ($fullRun > 0 && $fullRun % ACH_FULL_STREAK === 0) $events["full3:$ymd"] = 'full3';
+        if (koma_day_is_off($ymd, $stOff, $stCal)) continue;
+        if ($v >= KOMA_DAY_TIERS[0]['min']) {
+            $fullRun++;
+            if ($fullRun % ACH_FULL_STREAK === 0) $events["full3:$ymd"] = 'full3';
+        } elseif ($ymd !== $today) {
+            $fullRun = 0;
+        }
     }
     $streak = koma_streak($daily, $today, 1);
-    $full   = koma_streak($daily, $today, KOMA_DAY_TIERS[0]['min']);
+    $full   = koma_streak_workdays($daily, $today, KOMA_DAY_TIERS[0]['min'], $stOff, $stCal);
     $countOf = fn(string $key) => count(array_filter($events, fn($k) => $k === $key));
     $streakItems = [];
     foreach (ACH_STREAK_STEPS as $step) {
@@ -205,7 +211,7 @@ function achievements_build(array $daily, string $today): array {
     $c = $countOf('full3');
     $fullRest = ACH_FULL_STREAK - $full['current'] % ACH_FULL_STREAK;
     $streakItems[] = ['key' => 'full3', 'count' => $c,
-        'tip' => "<b>フルデイ3連</b><br><span class=\"tip__dim\">6コマの日が3日続く</span><br>これまで {$c}回"
+        'tip' => "<b>フルデイ3連</b><br><span class=\"tip__dim\">稼働日に6コマの日が3日続く（休みの日は数えない）</span><br>これまで {$c}回"
             . "<div class=\"tip__next\">いまフルデイ {$full['current']}日連続・あと <b>{$fullRest}</b> 日</div>"];
 
     // ---- 進捗（live: 今日のコマ数が1増えたときに増える量。JS が今日の分を足し直す） ----

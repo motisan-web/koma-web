@@ -11,6 +11,10 @@ $navItems = [
     'settings' => ['label' => '設定',     'href' => '/settings.php'],
     'help'     => ['label' => '使い方',   'href' => '/help.php'],
 ];
+// ボードはローカル専用（本番には読むプロジェクトがない）
+if (function_exists('auth_is_local') && auth_is_local()) {
+    $navItems = array_slice($navItems, 0, 2, true) + ['board' => ['label' => 'ボード', 'href' => '/board.php']] + array_slice($navItems, 2, null, true);
+}
 ?>
 <header class="site-header">
     <div class="site-header__inner">
@@ -57,11 +61,17 @@ $navItems = [
         applyTheme(document.documentElement.dataset.theme || 'dark');
     }
 })();
-<?php if (in_array($currentPage, ['index', 'tier'], true)): ?>
-// ← → でトップ ⇔ Tier を行き来する（#T-023）。2ページだけで端がないので、どちらのキーでも反対側へ。
+<?php
+// ← → で移動するページ（#T-023 / #T-024）: ヘッダーのタブの並び順で タイマー・Tier・ボード（ローカルだけ）。端まで行ったら反対側の端へ回る
+$arrowPages = array_values(array_filter(array_keys($navItems), fn($p) => in_array($p, ['index', 'tier', 'board'], true)));
+if (in_array($currentPage, $arrowPages, true)):
+    $arrowHrefs = array_map(fn($p) => $navItems[$p]['href'], $arrowPages);
+    $arrowIx    = array_search($currentPage, $arrowPages, true);
+?>
 // 入力欄・モーダル・修飾キー付き・押しっぱなしのときは何もしない
 (function() {
-    var other = <?= json_encode($currentPage === 'tier' ? '/' : '/tier.php') ?>;
+    var pages = <?= json_encode($arrowHrefs) ?>;
+    var ix = <?= (int)$arrowIx ?>;
     var moving = false;
     document.addEventListener('keydown', function(e) {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -73,9 +83,9 @@ $navItems = [
         if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
         if (document.querySelector('dialog[open], #chest-modal:not([hidden])')) return;
         e.preventDefault();
-        if (moving) return;
+        if (moving || pages.length < 2) return;
         moving = true;
-        location.href = other;
+        location.href = pages[(ix + (e.key === 'ArrowRight' ? 1 : -1) + pages.length) % pages.length];
     });
 })();
 <?php endif; ?>

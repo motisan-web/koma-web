@@ -221,6 +221,36 @@ function koma_streak(array $daily, string $today, float $minKoma): array {
 }
 
 /**
+ * 稼働日だけで数える連続（#T-020。トップの「フルデイ連続」と実績「フルデイ3連」）。
+ * 休みの日（日付の例外 → 曜日の既定。今の設定で判定）は数えも途切れもしない（作業していても数えない）。
+ * 今日が稼働日でまだ満たしていなければ昨日までを数える。返り値は koma_streak() と同じ形。
+ */
+function koma_streak_workdays(array $daily, string $today, float $minKoma, array $offDays, array $calendar): array {
+    $ok = fn(string $d) => ($daily[$d]['koma'] ?? 0) >= $minKoma;
+    $tz = new DateTimeZone('Asia/Tokyo');
+    $first = $daily ? min(array_key_first($daily), $today) : $today;
+
+    $current = 0;
+    $d = new DateTime($today, $tz);
+    if (!koma_day_is_off($today, $offDays, $calendar) && !$ok($today)) $d->modify('-1 day');
+    for (; $d->format('Y-m-d') >= $first; $d->modify('-1 day')) {
+        $ymd = $d->format('Y-m-d');
+        if (koma_day_is_off($ymd, $offDays, $calendar)) continue;
+        if (!$ok($ymd)) break;
+        $current++;
+    }
+
+    $best = 0; $run = 0;
+    for ($d = new DateTime($first, $tz); $d->format('Y-m-d') <= $today; $d->modify('+1 day')) {
+        $ymd = $d->format('Y-m-d');
+        if (koma_day_is_off($ymd, $offDays, $calendar)) continue;
+        if ($ok($ymd)) { $run++; $best = max($best, $run); }
+        elseif ($ymd !== $today) $run = 0;
+    }
+    return ['current' => $current, 'best' => max($best, $current)];
+}
+
+/**
  * 統計画面（#T-006）に渡す全コマの一覧。JS が集計するので、1コマ1行の小さな形にする。
  *   d: 日付 / s: スロット / p: project_id / n: 作業内容 / st: ステータス
  *   m: 分数 / v: コマ数（koma_value） / a: 異常値なら1
@@ -261,24 +291,16 @@ function koma_stats_records(?int $now = null): array {
     return $out;
 }
 
-// ---- 週の状況（#T-011。トップの「週の状況」パネル） ----
+// ---- 週の状況（#T-011 / #T-025。トップの「週の状況」パネル） ----
 // 週は日曜始まり。曜日は 0（日）〜6（土）。その週の各日が稼働日か休みかは「日付の例外（data/calendar.json。#T-014）→ 曜日の既定（week_off_days）」の順で決める。
-// 1日の目標 = 週の目標 ÷ その週の稼働日数（稼働日が0なら 0。ゼロ除算しない）。遅れ/進み = 今日を含む実績 − 1日の目標 × 今週の日曜〜昨日の稼働日数。
-// 休みの日の作業は目標累計に足さず実績にだけ入る（前倒し）。次週以降の例外は今週に影響しない（今週の日付だけを見る）。
-// 今日の分は JS（timer.js の renderWeek()）が毎秒足し直す。PHP と JS で同じ規則を持つので、変えるときは両方直す。
+// 日ごとの目標 = 休みは 0、日付で目標を登録した日はその値、それ以外の稼働日は既定（config の day_goal。デフォルト6）。
+// 週の目標 = 日ごとの目標の合算。週の目標の上書き（data/week_goals.json）は、合算とは別の目標として並べて出す（ペースの計算には使わない）。
+// 遅れ/進み = （日曜〜昨日の実績 − 日曜〜昨日の目標の合算）＋ max(0, 今日の実績 − 今日の目標)。
+//   今日の分は今日の目標を超えた分だけが差に入る（今日の目標に届くまでは前日までの差のまま）。日付が変わると前日までの差から数え直す。
+// 休みの日の作業は目標が 0 なので、そのまま差に入る（前倒し）。次週以降の例外は今週に影響しない（今週の日付だけを見る）。
+// 今日の分は JS（timer.js の weekStatus()）が毎秒足し直す。PHP と JS で同じ規則を持つので、変えるときは両方直す。
 
-const KOMA_WEEK_GOAL_DEFAULT = 30;
-const KOMA_WEEK_GOAL_MIN     = 1;
-const KOMA_WEEK_GOAL_MAX     = 200;
 const KOMA_WEEK_OFF_DEFAULT  = [4, 5];  // 木・金
-
-/** 目標コマ数を 1〜200 の整数にそろえる。不正値はデフォルト */
-function koma_week_goal($v): int {
-    if (is_string($v) && !preg_match('/^\s*\d+\s*$/', $v)) return KOMA_WEEK_GOAL_DEFAULT;
-    if (!is_int($v) && !is_string($v) && !is_float($v)) return KOMA_WEEK_GOAL_DEFAULT;
-    $n = (int)$v;
-    return ($n >= KOMA_WEEK_GOAL_MIN && $n <= KOMA_WEEK_GOAL_MAX) ? $n : KOMA_WEEK_GOAL_DEFAULT;
-}
 
 /** 休みの曜日（0〜6 の整数の配列）をそろえる。不正値は除き、7日すべて休みならデフォルト */
 function koma_week_off_days($v): array {
@@ -300,15 +322,16 @@ function koma_week_start(string $date): string {
 
 /**
  * 週の状況の材料。今日の分は含めない（JS が足す）。
- * $calendar は日付の例外（koma_calendar_load() の値。null なら読み込む）。
- * 返り値: goal / offDays（曜日の既定の休み）/ workDays（その週の稼働日数）/ perDay（1日の目標。稼働日0なら0）/
- *   dow（今日の曜日）/ todayOff（今日が休みか。日付の例外込み）/ days（日曜〜土曜の [date, off, koma]。koma は今日より前だけ）/ stage（ステージ番号）/
- *   pastWeekTotal（日曜〜昨日のコマ数）/ elapsedWorkDays（日曜〜昨日の稼働日数）/
- *   remainWorkDays（今日〜土曜の稼働日数。今日が休みなら今日は含めない）/ weekStart
+ * $calendar は日付の例外（koma_calendar_load() の値。null なら読み込む）、$weekGoals は週の目標の上書き（null なら読み込む）。
+ * 返り値: goal（日ごとの目標の合算）/ goalOverride（週の目標の上書き。なければ null）/ dayGoal（作業日の既定の目標）/
+ *   offDays（曜日の既定の休み）/ workDays（その週の稼働日数）/ todayGoal（今日の目標。休みなら0）/ pastTarget（日曜〜昨日の目標の合算）/
+ *   dow（今日の曜日）/ todayOff（今日が休みか。日付の例外込み）/ days（日曜〜土曜の [date, off, goal, koma]。koma は今日より前だけ）/
+ *   stage（ステージ番号）/ pastWeekTotal（日曜〜昨日のコマ数）/ weekStart
  */
-function koma_week_status(array $daily, string $today, array $config, ?array $calendar = null): array {
-    $calendar ??= koma_calendar_load();
-    $goal = koma_week_goal($config['week_goal'] ?? null);
+function koma_week_status(array $daily, string $today, array $config, ?array $calendar = null, ?array $weekGoals = null): array {
+    $calendar  ??= koma_calendar_load();
+    $weekGoals ??= koma_week_goals_load();
+    $dayGoal = koma_day_goal_default($config['day_goal'] ?? null);
     $off  = koma_week_off_days($config['week_off_days'] ?? null);
     $tz   = new DateTimeZone('Asia/Tokyo');
     $dow  = (int)(new DateTime($today, $tz))->format('w');
@@ -318,57 +341,63 @@ function koma_week_status(array $daily, string $today, array $config, ?array $ca
     foreach ($daily as $date => $d) {
         if ($date >= $start && $date < $today) $past += $d['koma'];
     }
-    $elapsed = 0;
-    $remain  = 0;
-    $work    = 0;
-    $days    = [];
+    $goal = 0; $pastTarget = 0; $todayGoal = 0; $work = 0;
+    $days = [];
     for ($w = 0; $w < 7; $w++) {
         $date  = (new DateTime($start, $tz))->modify("+{$w} days")->format('Y-m-d');
         $isOff = koma_day_is_off($date, $off, $calendar);
+        $g     = koma_day_goal($date, $off, $calendar, $dayGoal);
         // 今日以降は 0（今日の分は JS が足す）。ステージ表示（#T-015）が日ごとの達成を描くのに使う
-        $days[] = ['date' => $date, 'off' => $isOff, 'koma' => $date < $today ? round($daily[$date]['koma'] ?? 0, 2) : 0];
-        if ($isOff) continue;
-        $work++;
-        if ($date < $today) $elapsed++; else $remain++;
+        $days[] = ['date' => $date, 'off' => $isOff, 'goal' => $g, 'koma' => $date < $today ? round($daily[$date]['koma'] ?? 0, 2) : 0];
+        $goal += $g;
+        if (!$isOff) $work++;
+        if ($date < $today) $pastTarget += $g;
+        if ($date === $today) $todayGoal = $g;
     }
     return [
         'goal'           => $goal,
+        'goalOverride'   => $weekGoals[$start] ?? null,
+        'dayGoal'        => $dayGoal,
         'offDays'        => $off,
         'workDays'       => $work,
-        'perDay'         => $work > 0 ? $goal / $work : 0.0,
+        'todayGoal'      => $todayGoal,
+        'pastTarget'     => $pastTarget,
         'dow'            => $dow,
         'todayOff'       => koma_day_is_off($today, $off, $calendar),
         'days'           => $days,
         'weekStart'      => $start,
         'stage'          => koma_stage_number($daily, $start),
         'pastWeekTotal'  => $past,
-        'elapsedWorkDays'=> $elapsed,
-        'remainWorkDays' => $remain,
     ];
 }
 
 /**
- * 週の状況に今日の分を足した進捗（#T-013。api/claude.php 用。トップの JS の weekStatus() と同じ規則）。
+ * 週の状況に今日の分を足した進捗（#T-013 / #T-025。api/claude.php 用。トップの JS の weekStatus() と同じ規則）。
  * $w は koma_week_status() の返り値、$today は今日のコマ数。
- * 稼働日が0の週（offWeek）は1日の目標が0なので target = 0、diff = 実績（休みの日の作業は前倒しとして進みに入る）。
- * 返り値: done（今週の合計）/ rest（目標までの残り）/ reached / offWeek / target（昨日までの目標累計）/ diff（実績 − 目標累計）/
- *   pace（'ahead' | 'behind' | 'even'。小数1桁で0なら even）/ need（未達で残り稼働日があるとき、1日あたりの必要コマ数。それ以外は null）
+ * 返り値: done（今週の合計）/ rest（日ごとの目標の合算までの残り）/ reached / offWeek（稼働日0）/
+ *   pastDiff（昨日までの実績 − 昨日までの目標）/ todayExtra（今日の目標を超えた分）/ diff（pastDiff + todayExtra）/
+ *   pace（'ahead' | 'behind' | 'even'。小数1桁で0なら even）/
+ *   overrideRest・overrideReached（週の目標の上書きがあるときだけ値。なければ null）
  */
 function koma_week_progress(array $w, float $today): array {
     $done   = $w['pastWeekTotal'] + $today;
     $rest   = max(0.0, $w['goal'] - $done);
-    $target = $w['perDay'] * $w['elapsedWorkDays'];
-    $diff   = $done - $target;
+    $pastDiff = $w['pastWeekTotal'] - $w['pastTarget'];
+    $extra  = max(0.0, $today - $w['todayGoal']);
+    $diff   = $pastDiff + $extra;
     $rounded = (int)round(abs($diff) * 10);
+    $ov = $w['goalOverride'];
     return [
-        'done'    => $done,
-        'rest'    => $rest,
-        'reached' => $rest <= 0,
-        'offWeek' => (int)$w['workDays'] === 0,
-        'target'  => $target,
-        'diff'    => $diff,
-        'pace'    => $rounded === 0 ? 'even' : ($diff > 0 ? 'ahead' : 'behind'),
-        'need'    => ($rest > 0 && $w['remainWorkDays'] > 0) ? $rest / $w['remainWorkDays'] : null,
+        'done'       => $done,
+        'rest'       => $rest,
+        'reached'    => $rest <= 0,
+        'offWeek'    => (int)$w['workDays'] === 0,
+        'pastDiff'   => $pastDiff,
+        'todayExtra' => $extra,
+        'diff'       => $diff,
+        'pace'       => $rounded === 0 ? 'even' : ($diff > 0 ? 'ahead' : 'behind'),
+        'overrideRest'    => $ov === null ? null : max(0.0, $ov - $done),
+        'overrideReached' => $ov === null ? null : $done >= $ov,
     ];
 }
 
@@ -384,21 +413,18 @@ function koma_stage_number(array $daily, string $weekStart): int {
 }
 
 /**
- * その週のステージをクリアしたか（#T-015）。その週の稼働日（日付の例外 → 曜日の既定）のすべてで
- * 1日の目標（週の目標 ÷ 稼働日）以上のコマ数があること。稼働日が0の週はクリアにならない。
- * 休みの日の作業は数えない。目標・休みの曜日・日付の例外は今の設定で判定する（過去の週も同じ）。
+ * その週のステージをクリアしたか（#T-015 / #T-025）。その週の稼働日（日付の例外 → 曜日の既定）のすべてで
+ * その日の目標コマ数以上のコマ数があること。稼働日が0の週はクリアにならない。
+ * 休みの日の作業は数えない。既定の目標・休みの曜日・日付の例外は今の設定で判定する（過去の週も同じ）。
  */
-function koma_week_cleared(array $daily, string $weekStart, int $goal, array $off, array $calendar): bool {
+function koma_week_cleared(array $daily, string $weekStart, int $dayGoal, array $off, array $calendar): bool {
     $tz = new DateTimeZone('Asia/Tokyo');
-    $dates = [];
+    $any = false;
     for ($w = 0; $w < 7; $w++) {
         $date = (new DateTime($weekStart, $tz))->modify("+{$w} days")->format('Y-m-d');
-        if (!koma_day_is_off($date, $off, $calendar)) $dates[] = $date;
+        if (koma_day_is_off($date, $off, $calendar)) continue;
+        $any = true;
+        if (($daily[$date]['koma'] ?? 0) < koma_day_goal($date, $off, $calendar, $dayGoal) - 1e-9) return false;
     }
-    if (!$dates) return false;
-    $perDay = $goal / count($dates);
-    foreach ($dates as $date) {
-        if (($daily[$date]['koma'] ?? 0) < $perDay - 1e-9) return false;
-    }
-    return true;
+    return $any;
 }
