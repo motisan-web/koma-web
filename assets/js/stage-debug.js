@@ -26,10 +26,8 @@
 
     function draw() {
         const stage = Math.max(1, +$('sd-stage').value || 1);
-        const goal  = Math.max(1, +$('sd-goal').value || 30);
+        const perDay = Math.max(1, +$('sd-goal').value || 6);
         const off   = offSet();
-        const work  = 7 - off.size;
-        const perDay = work > 0 ? goal / work : 0;
         const todayIx = +$('sd-today').value;
         const todayKoma = +$('sd-koma').value;
         const past = $('sd-past').value;
@@ -43,10 +41,10 @@
                 if (past === 'all') koma = Math.ceil(perDay) + (i % 2 ? 0.5 : 0);
                 else if (past === 'miss') { koma = missed ? Math.ceil(perDay) : Math.max(0, perDay - 2); missed = true; }
             }
-            days.push({ date: addDays(weekStart, i), off: off.has(i), koma });
+            days.push({ date: addDays(weekStart, i), off: off.has(i), goal: off.has(i) ? 0 : perDay, koma });
         }
         const w = {
-            goal, perDay, stage, weekStart, days,
+            goal: days.reduce((a, d) => a + d.goal, 0), stage, weekStart, days,
             pastWeekTotal: days.filter((d, i) => i < todayIx).reduce((a, d) => a + d.koma, 0),
         };
         // 今日が休みの日でも、今日のコマ数は週の合計に入る（本番の週の状況と同じ）
@@ -61,13 +59,13 @@
         if (last < 0) return;
         $('sd-today').value = last;
         $('sd-past').value = 'all';
-        const perDay = (+$('sd-goal').value || 30) / (7 - off.size);
+        const perDay = +$('sd-goal').value || 6;
         $('sd-koma').value = Math.min(12, Math.ceil(perDay * 2) / 2);
         draw();
     }
 
     function reset() {
-        $('sd-stage').value = 7; $('sd-goal').value = 30;
+        $('sd-stage').value = 7; $('sd-goal').value = 6;
         document.querySelectorAll('#sd-offs input').forEach(c => { c.checked = initialOff.includes(+c.value); });
         syncToday(); $('sd-today').value = '2'; $('sd-koma').value = 3.5; $('sd-past').value = 'all';
         draw();

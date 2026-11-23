@@ -26,13 +26,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $komaDur    = max(10, min(480, (int)($_POST['koma_duration_minutes'] ?? 80)));
         $maxDur     = max($komaDur, min(480, (int)($_POST['max_duration_minutes'] ?? 100)));
 
-        // 週の目標（#T-011）: 範囲外・不正値は保存せず、前の値のまま
-        $weekGoal = $config['week_goal'];
-        $rawGoal  = trim((string)($_POST['week_goal'] ?? ''));
-        if (preg_match('/^\d+$/', $rawGoal) && (int)$rawGoal >= KOMA_WEEK_GOAL_MIN && (int)$rawGoal <= KOMA_WEEK_GOAL_MAX) {
-            $weekGoal = (int)$rawGoal;
+        // 作業日の既定の目標コマ数（#T-025）: 範囲外・不正値は保存せず、前の値のまま
+        $dayGoal = koma_day_goal_default($config['day_goal'] ?? null);
+        $rawGoal = trim((string)($_POST['day_goal'] ?? ''));
+        if (($g = koma_goal_int($rawGoal, KOMA_DAY_GOAL_MIN, KOMA_DAY_GOAL_MAX)) !== null) {
+            $dayGoal = $g;
         } else {
-            $weekError = '週の目標コマ数は ' . KOMA_WEEK_GOAL_MIN . '〜' . KOMA_WEEK_GOAL_MAX . ' の整数で入力してください（保存していません）。';
+            $weekError = '作業日の目標コマ数は ' . KOMA_DAY_GOAL_MIN . '〜' . KOMA_DAY_GOAL_MAX . ' の整数で入力してください（保存していません）。';
         }
         $weekOff = array_values(array_unique(array_map('intval', array_filter(
             (array)($_POST['week_off_days'] ?? []),
@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             'koma_count'             => $komaCount,
             'koma_duration_minutes'  => $komaDur,
             'max_duration_minutes'   => $maxDur,
-            'week_goal'              => $weekGoal,
+            'day_goal'               => $dayGoal,
             'week_off_days'          => $weekOff,
             'hooks'                  => $hooks,
         ]);
@@ -171,11 +171,11 @@ $hookLabels = [
         <div class="card">
             <div class="card__title">週の状況</div>
             <div class="form-row">
-                <label>1週間の目標コマ数（1〜200）</label>
-                <input type="number" name="week_goal" value="<?= koma_week_goal($config['week_goal'] ?? null) ?>" min="1" max="200" style="width:100px;">
+                <label>作業日の目標コマ数（1〜24）— 週の目標は、その週の日ごとの目標の合算です。日付ごとの目標と週の目標の上書きは <a href="/calendar.php" style="color:var(--accent);">カレンダー</a> で登録します</label>
+                <input type="number" name="day_goal" value="<?= koma_day_goal_default($config['day_goal'] ?? null) ?>" min="1" max="24" style="width:100px;">
             </div>
             <div class="form-row">
-                <label>休みの曜日 — 休み以外の日で目標を割って1日のペースを出します（少なくとも1日は稼働日）。日付ごとの休み・稼働は <a href="/calendar.php" style="color:var(--accent);">カレンダー</a> で登録します</label>
+                <label>休みの曜日 — 休みの日の目標は 0 コマです（少なくとも1日は稼働日）。日付ごとの休み・稼働は <a href="/calendar.php" style="color:var(--accent);">カレンダー</a> で登録します</label>
                 <?php $weekOffNow = koma_week_off_days($config['week_off_days'] ?? null); ?>
                 <div style="display:flex;gap:16px;flex-wrap:wrap;">
                     <?php foreach (['日', '月', '火', '水', '木', '金', '土'] as $wi => $wl): ?>

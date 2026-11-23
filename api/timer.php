@@ -152,14 +152,26 @@ if ($action === 'set_theme') {
 }
 
 // --- 休み・稼働日の登録（#T-014。カレンダータブから）。type: off（休み）/ work（稼働）/ default（例外を消す）---
+// goal: その日の目標コマ数（#T-025。type が work のときだけ。省略・null なら既定の目標）
 
 if ($action === 'set_day_type') {
     if ($req_date === null) api_error('date is required');
     $type = $req['type'] ?? '';
     if (!is_string($type)) api_error('type is required');
-    $err = koma_calendar_set($req_date, $type);
+    $goal = $req['goal'] ?? null;
+    $err = koma_calendar_set($req_date, $type, $goal);
     if ($err !== null) api_error($err);
-    api_ok(['date' => $req_date, 'type' => $type]);
+    api_ok(['date' => $req_date, 'type' => $type, 'goal' => koma_calendar_load()[$req_date] ?? null]);
+}
+
+// --- 週の目標の上書き（#T-025。カレンダータブから）。week: 週の日曜、goal: 整数（null で上書きを消す）---
+
+if ($action === 'set_week_goal') {
+    $week = $req['week'] ?? '';
+    if (!is_string($week)) api_error('week is required');
+    $err = koma_week_goal_set($week, $req['goal'] ?? null);
+    if ($err !== null) api_error($err);
+    api_ok(['week' => $week, 'goal' => koma_week_goals_load()[$week] ?? null]);
 }
 
 // --- 宝箱を開ける（#T-005）。未開封の実績をすべて開封済みにして中身を返す ---

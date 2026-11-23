@@ -53,7 +53,7 @@ $offDays     = koma_week_off_days($config['week_off_days'] ?? null);
 
         <div class="card sd-ctl">
             <label><span>ステージ番号</span><input type="number" id="sd-stage" min="1" max="999" value="7"></label>
-            <label><span>週の目標（コマ）</span><input type="number" id="sd-goal" min="1" max="200" value="30"></label>
+            <label><span>1日の目標（コマ）</span><input type="number" id="sd-goal" min="1" max="24" value="6"></label>
             <div style="font-size:13px;color:var(--text-muted);margin-bottom:6px;">休みの曜日（今週の日付で作ります）</div>
             <div class="sd-offs" id="sd-offs" style="margin-bottom:12px;">
                 <?php foreach ($dowNames as $i => $name): ?>

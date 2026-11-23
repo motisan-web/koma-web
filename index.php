@@ -112,7 +112,7 @@ if (!$isEmbed) {
     $homeStats = [
         'pastTotal'  => array_sum(array_column($daily, 'koma')) - $todayValue,
         'streak'     => koma_streak($daily, $today, 1),
-        'fullStreak' => koma_streak($daily, $today, KOMA_DAY_TIERS[0]['min']),
+        'fullStreak' => koma_streak_workdays($daily, $today, KOMA_DAY_TIERS[0]['min'], koma_week_off_days($config['week_off_days'] ?? null), koma_calendar_load()),  // 稼働日だけで数える（#T-020）
         'calStart'   => $calStart->format('Y-m-d'),
         'calendar'   => $calendar,
         'dayTiers'   => KOMA_DAY_TIERS,

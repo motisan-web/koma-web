@@ -1,7 +1,7 @@
 // ステージウィジェット（#T-015 / #T-016）。トップのサイドバーと、デバッグページ（stage_debug.php）が同じ描画を使う。
 // 材料は includes/koma_stats.php の koma_week_status()（CFG.homeStats.week）と同じ形の w:
-//   goal / perDay / stage / weekStart / days（[{date, off, koma}]。koma は今日より前だけ）/ pastWeekTotal
-// 道を今週の稼働日の数で等分し、日ごとに1日の目標（perDay）以上で達成。全稼働日が達成でステージクリア。
+//   goal（日ごとの目標の合算）/ stage / weekStart / days（[{date, off, goal, koma}]。koma は今日より前だけ）/ pastWeekTotal
+// 道を今週の稼働日の数で等分し、日ごとにその日の目標（d.goal）以上で達成。全稼働日が達成でステージクリア（#T-025）。
 // 達成の規則は PHP の koma_week_cleared()（実績「ステージクリア」）と同じなので、変えるときは両方直す。
 const StageWidget = (() => {
     const S = { cx: 160, cy: 98, rx: 98, ry: 49, a0: Math.PI };
@@ -31,7 +31,7 @@ const StageWidget = (() => {
     }
 
     function artSvg(w, work, koma, ok, cleared, curIx, label) {
-        const n = work.length, perDay = w.perDay;
+        const n = work.length;
         const rs = rng(w.stage * 7 + 3);
         let g = '';
         for (let i = 0; i < 22; i++) g += `<circle cx="${(rs() * 320).toFixed(1)}" cy="${(rs() * 80).toFixed(1)}" r="${(rs() * 1.1 + .3).toFixed(1)}" fill="#fff" opacity="${(rs() * .5 + .25).toFixed(2)}"/>`;
@@ -46,7 +46,7 @@ const StageWidget = (() => {
         let charPt = null;
         for (let i = 0; i < n; i++) {
             const t0 = S.a0 + step * i + gap, t1 = S.a0 + step * (i + 1) - gap;
-            const prog = Math.max(0, Math.min(1, koma[i] / perDay));
+            const prog = Math.max(0, Math.min(1, work[i].goal > 0 ? koma[i] / work[i].goal : 1));
             const tEnd = t0 + (t1 - t0) * prog;
             if (i === curIx) g += `<path d="${arc(t0, t1)}" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round" opacity=".28"/>`;
             g += `<path d="${arc(t0, t1)}" fill="none" stroke="${ok[i] ? '#9a5a97' : '#3c8a30'}" stroke-width="18" stroke-linecap="round" opacity="${ok[i] ? .55 : .7}"/>`;
@@ -94,9 +94,8 @@ const StageWidget = (() => {
         const head = `<div class="stage-head"><h2 class="stage-title">ステージ ${w.stage}</h2><span class="stage-range">${md(w.weekStart)} – ${md(w.days[6].date)}</span></div>`;
         if (n === 0) return head + `<div class="stage-off">今週は稼働日がないので、ステージはお休みです</div>`;
 
-        const perDay  = w.perDay;
         const koma    = work.map(d => d.date === todayDate ? today : (d.date < todayDate ? d.koma : 0));
-        const ok      = koma.map(k => k >= perDay - 1e-9);
+        const ok      = koma.map((k, i) => k >= work[i].goal - 1e-9);
         const cleared = ok.every(Boolean);
         const todayIx = work.findIndex(d => d.date === todayDate);
         const nextIx  = work.findIndex(d => d.date > todayDate);
@@ -115,10 +114,10 @@ const StageWidget = (() => {
 
         let missions = mission(iconWeek, `今週のコマ ${fmt1(weekDone)} / ${w.goal}`, weekDone / w.goal, weekClear) + sub(weekClear, weekRest);
         if (todayIx >= 0) {
-            const tk = koma[todayIx], dayDone = ok[todayIx];
+            const tk = koma[todayIx], dayDone = ok[todayIx], perDay = work[todayIx].goal;
             let dots = '';
             for (let i = 0; i < Math.min(Math.ceil(perDay - 1e-9), 12); i++) dots += `<i${tk >= i + 1 ? ' class="is-on"' : (tk > i ? ' class="is-half"' : '')}></i>`;
-            missions += mission(iconDay, `今日のコマ ${fmt1(tk)} / ${fmt1(perDay)}`, tk / perDay, dayDone) + sub(dayDone, perDay - tk)
+            missions += mission(iconDay, `今日のコマ ${fmt1(tk)} / ${perDay}`, tk / perDay, dayDone) + sub(dayDone, perDay - tk)
                 + `<div class="stage-dots" aria-hidden="true">${dots}</div>`;
         } else {
             missions += `<div class="stage-sub">今日は休みの日です</div>`;

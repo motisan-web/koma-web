@@ -13,7 +13,7 @@ function load_config(): array {
         'koma_duration_minutes'   => 80,
         'max_duration_minutes'    => 100,
         'theme'                   => 'dark',
-        'week_goal'              => 30,        // 週の目標コマ数（#T-011。1〜200）
+        'day_goal'               => 6,         // 作業日の既定の目標コマ数（#T-025。1〜24。週の目標はその週の日ごとの目標の合算）
         'week_off_days'          => [4, 5],    // 休みの曜日 0=日〜6=土（#T-011。既定は木・金）
         'hooks' => [
             'koma_start'    => ['url' => '', 'method' => 'GET', 'enabled' => false],
