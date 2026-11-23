@@ -15,5 +15,6 @@
 - Tier の見た目（ポップさ）は後で作り込む予定。演出の案は `mock/tier-v3.html`（A〜D の比較）、完成形は `mock/tier-v7.html`
 
 ## 注意事項
+- ボードタブ（`board.php`。ローカル専用）は `mock/project-board` ブランチにあり、まだ `main` に入っていない（本番に出ない前提。main へ入れるかはユーザーと決める）
 - 本番に残っていた旧ファイル（`.claude-codex/` など）はユーザーが手動削除する。`.htaccess` の遮断ルールは消さないこと。
 - コードを変える作業では、最初に `.ai-docs/specs/dev-notes.md` を読む。
