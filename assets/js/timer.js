@@ -1049,13 +1049,21 @@ function renderCalendar() {
 // FOLD（カレンダー・履歴の開け閉め）と TOOLTIP
 // ================================================================
 
+// data-remember を付けた .fold は開閉をブラウザに覚えておく（#T-030）
 function initFolds() {
     document.querySelectorAll('.fold__toggle').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const fold   = btn.closest('.fold');
-            const closed = fold.classList.toggle('is-closed');
+        const fold = btn.closest('.fold');
+        const key  = 'remember' in fold.dataset ? `koma-fold:${fold.id}` : null;
+        const set  = closed => {
+            fold.classList.toggle('is-closed', closed);
             btn.setAttribute('aria-expanded', String(!closed));
             btn.querySelector('.fold__icon').textContent = closed ? '▼' : '▲';
+        };
+        if (key && localStorage.getItem(key) === 'closed') set(true);
+        btn.addEventListener('click', () => {
+            const closed = !fold.classList.contains('is-closed');
+            set(closed);
+            if (key) localStorage.setItem(key, closed ? 'closed' : 'open');
             if (!closed && fold.id === 'calendar-panel') renderCalendar();
         });
     });

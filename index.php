@@ -307,9 +307,11 @@ function status_class(string $status): string {
 
     <?php if (!$isEmbed): ?>
     <!-- 実績の進捗（JSで描画。今日の分を毎秒足し直す） -->
-    <section class="panel">
-        <h2 class="panel__title">実績の進捗<span class="sub">獲得に近い順</span></h2>
-        <div class="prog" id="ach-progress"></div>
+    <section class="panel fold" id="progress-panel" data-remember>
+        <button class="fold__toggle panel__title" aria-expanded="true">実績の進捗<span class="sub">獲得に近い順</span><span class="fold__icon">▲</span></button>
+        <div class="fold__body">
+            <div class="prog" id="ach-progress"></div>
+        </div>
     </section>
 
     <!-- カレンダー（初期は閉じる。JSで描画） -->
