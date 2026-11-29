@@ -11,6 +11,7 @@ require_once __DIR__ . '/includes/logger.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/koma_stats.php';
 require_once __DIR__ . '/includes/achievements.php';
+require_once __DIR__ . '/includes/carry.php';
 auth_require_page();
 koma_auto_close_stale(2);  // 2日以上前に閉じ忘れたコマを自動中止する（#I-015）
 
@@ -18,6 +19,7 @@ $config      = load_config();
 $currentUser = get_koma_user();
 $komaCount   = (int)$config['koma_count'];
 $today       = (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d');
+koma_carry_over($today);  // 未開始コマの入力を引き継ぐ（#T-033）
 $session     = load_session($today);
 
 // Build koma state map by slot
@@ -211,6 +213,9 @@ function status_class(string $status): string {
                 <span class="koma-card__status-badge <?= htmlspecialchars($status) ?>" id="koma-status-<?= $slot ?>">
                     <?= htmlspecialchars($sLabel) ?>
                 </span>
+                <button type="button" class="koma-card__clear" data-slot="<?= $slot ?>" title="作業内容とプロジェクトを消す" aria-label="コマ <?= $slot ?> の作業内容とプロジェクトを消す"<?= $status === 'idle' && empty($k['segments']) ? '' : ' hidden' ?>>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20h13M4.5 14.5l9-9a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19.8H8.8l-4.3-4.3a.7.7 0 0 1 0-1zM9 10l6 6"/></svg>
+                </button>
             </div>
 
             <!-- Name input -->

@@ -12,6 +12,13 @@
 - `edit_koma` アクション（統計の日別表示から呼ぶ）は終わったコマ（completed / closed / auto_closed）のみ対象。時間は合計分数（0〜999の整数）で受け取り、`total_seconds` と `overtime_seconds` を書き換える。segments は変えない。最初の編集時だけ元の値を `original_total_seconds` に残し、`edited_at` を記録する。
 - `set_slot_count` は JS から `CFG.today` を受け取る（深夜をまたいだとき翌日に書き込まないため）。
 
+## 日をまたぐ入力の持ち越し（`includes/carry.php`。#T-031 / #T-033）
+- 未開始コマ＝`status` が `idle` で `segments` がないもの。作業内容かプロジェクトがあれば引き継ぎの対象。
+- 引き継ぎ（`koma_carry_over()`）は、今日の最初の表示（`index.php` / `get_state`）で、**直近の記録がある日**（前日とは限らない）の未開始コマを今日へ写す。元の記録は変えない。同じ番号が空いていればそこへ、埋まっていれば番号の小さい空きコマへ（`break_after` も写す）。写した日のセッションに `carried_from`（元の日付）を残し、1日1回にする（今日消した入力が戻らないように）。
+- 中止の転記: `close` で今日より前のコマを中止すると、引き継ぎを済ませたうえで、作業内容・プロジェクトを今日の空きコマへ写す（入力があるときだけ。同じ内容があっても別のコマに入れる）。JS は中止するカードの入力値と、画面で入力中のスロット（`busy_slots`）を送る。応答は `copied` / `copied_date`、空きがなければ `copy_failed`。自動中止（`auto_closed`）は転記しない。
+- 空きコマ＝未開始で作業内容もプロジェクトもないコマ。どちらの持ち越しも空き以外は上書きしない。
+- 消しゴムボタン（`.koma-card__clear`）は未開始のコマだけに出し、`clear_meta` で作業内容とプロジェクトを空にする（開始済みは API が拒む）。`reset` アクション（中身のない完了コマを未実行に戻す）とは別物。
+
 ## Claude 用 API
 - `api/claude.php`（Bearer トークン認証。読み取りと、コマの作業内容・プロジェクト・静音タグの修正だけ）の仕様は `specs/claude-api.md`。プロジェクトIDの正規化は `koma_project_normalize()` を通す。
 

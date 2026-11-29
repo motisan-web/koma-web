@@ -187,20 +187,24 @@
     }
 
     function renderUsage() {
-        const log = state.usage;
-        const last = log.length ? log[log.length - 1] : null;
+        // 前の週の記録（usagePast）も合わせて、週が変わっても最後の値を出し続ける（#T-028）
+        const time = p => new Date(p.t).getTime();
+        const all = (T.usagePast || []).concat(state.usage).sort((a, b) => time(a) - time(b));
+        const last = all.length ? all[all.length - 1] : null;
+        // 推移は今日を含む直近 T.usageDays 日分
+        const jst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
+        const t0 = new Date(jst + 'T00:00:00+09:00').getTime() - (T.usageDays - 1) * 864e5, span = T.usageDays * 864e5;
+        const log = all.filter(p => time(p) >= t0);
         const v = last ? last.pct : 0;
         $('usage-fill').style.width = v + '%';
         $('usage-bar').classList.toggle('is-high', v >= 80);
         $('usage-bar').setAttribute('aria-valuenow', v);
         if (document.activeElement !== $('usage-input')) $('usage-input').value = last ? v : '';
-        $('usage-meta').textContent = last ? md(last.t) + ' 時点・' + log.length + '件' : 'まだ入力がありません';
+        $('usage-meta').textContent = last ? md(last.t) + ' 時点・直近' + T.usageDays + '日で' + log.length + '件' : 'まだ入力がありません';
         const svg = $('usage-spark');
         if (log.length < 2) { svg.innerHTML = ''; return; }
-        // 週の7日を横幅にして、入力した値の推移を線で出す
-        const t0 = new Date(T.start + 'T00:00:00+09:00').getTime(), span = 7 * 864e5;
         const pts = log.map(p => {
-            const x = Math.max(0, Math.min(100, (new Date(p.t).getTime() - t0) / span * 100));
+            const x = Math.max(0, Math.min(100, (time(p) - t0) / span * 100));
             return x.toFixed(1) + ',' + (26 - p.pct * .24).toFixed(1);
         });
         svg.innerHTML = '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>';

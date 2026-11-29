@@ -174,6 +174,10 @@ function renderKoma(slot) {
 
     const isPhantom = done && status === 'completed' && k && k.segments.length === 0;
 
+    // 内容を消すボタンは開始していないコマだけ（#T-032）
+    const btnClear = card.querySelector('.koma-card__clear');
+    if (btnClear) btnClear.hidden = !(status === 'idle' && !k?.segments?.length);
+
     btnStart.style.display   = isRunning ? 'none' : '';
     btnPause.style.display   = isRunning ? '' : 'none';
     btnStart.disabled        = done;
@@ -254,6 +258,28 @@ async function doReset(slot) {
     if (!res.ok) { console.error('reset failed', res.error); return; }
     komaState[slot] = res.koma;
     renderKoma(slot);
+}
+
+async function doClearMeta(slot) {
+    // 先に入力欄を空にする（待っている自動保存が古い内容を書き戻さないように）
+    const nameInput = document.getElementById(`koma-name-${slot}`);
+    const projInput = document.getElementById(`koma-project-${slot}`);
+    if (nameInput) nameInput.value = '';
+    if (projInput) projInput.value = '';
+    const res = await apiCall('clear_meta', { slot });
+    if (!res.ok) { console.error('clear failed', res.error); return; }
+    komaState[slot] = res.koma;
+    renderKoma(slot);
+}
+
+// 後から追加されるカードにも効くように document でまとめて受ける
+function initClearButtons() {
+    // 入力欄にフォーカスがあるまま押しても、blur の保存が古い内容を送らないようにする
+    document.addEventListener('mousedown', e => { if (e.target.closest('.koma-card__clear')) e.preventDefault(); });
+    document.addEventListener('click', e => {
+        const btn = e.target.closest('.koma-card__clear');
+        if (btn) doClearMeta(+btn.dataset.slot);
+    });
 }
 
 async function doRoundTo100min(slot) {
@@ -501,12 +527,41 @@ async function doPrevClose(key) {
     const entry = prevState[key];
     if (!entry) return;
     const { date, koma: k } = entry;
-    const res = await apiCall('close', { slot: k.id, date });
+    const res = await apiCall('close', {
+        slot: k.id,
+        date,
+        name: document.getElementById(`prev-name-${key}`).value,
+        project_id: KomaProject.full(document.getElementById(`prev-project-${key}`).value),
+        busy_slots: typedSlots(),
+    });
     if (!res.ok) { console.error('prev close failed', res.error); return; }
     entry.koma = res.koma;
+    if (res.copied && res.copied_date === CFG.today) showCopiedKoma(res.copied);
+    if (res.copy_failed) alert('今日の空きコマがないため、中止したコマは転記されませんでした。');
     stopPrevTick(key);
     renderPrevKoma(key);
     setTimeout(() => removePrevCard(key), 1500);
+}
+
+// 今日のコマで入力欄に何か入っているスロット番号
+function typedSlots() {
+    const slots = [];
+    for (let slot = 1; slot <= CFG.komaCount; slot++) {
+        const name    = document.getElementById(`koma-name-${slot}`)?.value ?? '';
+        const project = document.getElementById(`koma-project-${slot}`)?.value ?? '';
+        if ((name + project).trim() !== '') slots.push(slot);
+    }
+    return slots;
+}
+
+// 中止した前日のコマが今日へ転記されたので、そのカードに反映する（#T-031）
+function showCopiedKoma(koma) {
+    const slot = +koma.id;
+    while (!document.getElementById(`koma-card-${slot}`) && currentMaxSlot() < slot) addKoma();
+    komaState[slot] = koma;
+    notified[slot]  = notified[slot] || { '80': false, '100': false };
+    renderKoma(slot);
+    document.getElementById(`koma-card-${slot}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function bindMetaSave(input, key, field) {
@@ -534,6 +589,7 @@ function bindMetaSave(input, key, field) {
 // ================================================================
 
 const SLOT_MAX = 20;
+const ERASER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20h13M4.5 14.5l9-9a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19.8H8.8l-4.3-4.3a.7.7 0 0 1 0-1zM9 10l6 6"/></svg>';
 
 function currentMaxSlot() {
     let max = CFG.komaCount;
@@ -553,6 +609,7 @@ function buildKomaCard(slot) {
         <div class="koma-card__header">
             <span class="koma-card__slot">コマ ${slot}</span>
             <span class="koma-card__status-badge idle" id="koma-status-${slot}">未実行</span>
+            <button type="button" class="koma-card__clear" data-slot="${slot}" title="作業内容とプロジェクトを消す" aria-label="コマ ${slot} の作業内容とプロジェクトを消す">${ERASER_SVG}</button>
         </div>
         <input type="text" class="koma-card__name-input"
                id="koma-name-${slot}" placeholder="作業内容" value=""
@@ -1117,6 +1174,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initChest();
     initCopyMarkdown();
     initSilentSelect();
+    initClearButtons();
     initDayChange();
     setInterval(() => renderInfo(todayKoma()), 30000);  // 実行中のコマがなくても残り時間を進める
     updateSummary();

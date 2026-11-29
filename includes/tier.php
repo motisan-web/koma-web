@@ -18,6 +18,7 @@ define('TIER_IMAGE_IDS', ['img1', 'img2', 'img3']);
 define('TIER_RING_MAX', 2);                      // リングフィットは週2回
 define('TIER_MEMO_MAX', 2000);
 define('TIER_USAGE_MAX', 500);                   // 使用量の記録を残す件数
+define('TIER_USAGE_DAYS', 14);                   // 使用量の推移を出す日数
 
 /**
  * Vault のディレクトリ。config.json の tier_vault_dir（koma-web のルートからの相対パス）。
@@ -165,6 +166,25 @@ function tier_saved_weeks(): array {
     }
     rsort($weeks);
     return $weeks;
+}
+
+/**
+ * $exceptWeek 以外の週に記録した使用量（古い順。#T-028）。週が変わっても前の値が見えるようにする。
+ * 直近 TIER_USAGE_DAYS 日の分を返し、その期間に1件もなければ最後の1件だけを返す。
+ */
+function tier_usage_past(string $exceptWeek, ?string $today = null): array {
+    $tz    = new DateTimeZone('Asia/Tokyo');
+    $since = (new DateTime($today ?? 'now', $tz))->setTime(0, 0)->modify('-' . (TIER_USAGE_DAYS - 1) . ' days')->getTimestamp();
+    $all = [];
+    foreach (tier_saved_weeks() as $week) {
+        if ($week === $exceptWeek) continue;
+        foreach (tier_state_load($week)['usage'] as $u) {
+            if (isset($u['t'], $u['pct'])) $all[] = $u;
+        }
+    }
+    usort($all, fn($a, $b) => strtotime($a['t']) <=> strtotime($b['t']));
+    $recent = array_values(array_filter($all, fn($u) => strtotime($u['t']) >= $since));
+    return $recent ?: array_slice($all, -1);
 }
 
 /** 完了か（md で [x]、または JSON の checks にある） */

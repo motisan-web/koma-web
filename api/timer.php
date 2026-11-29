@@ -12,6 +12,7 @@ require_once __DIR__ . '/../includes/logger.php';
 require_once __DIR__ . '/../includes/hook.php';
 require_once __DIR__ . '/../includes/koma_stats.php';
 require_once __DIR__ . '/../includes/achievements.php';
+require_once __DIR__ . '/../includes/carry.php';
 require_once __DIR__ . '/../includes/auth.php';
 auth_require_api();
 
@@ -189,6 +190,7 @@ if ($action === 'open_achievements') {
 
 if ($action === 'get_state') {
     $today   = today_str();
+    koma_carry_over($today);  // 未開始コマの入力を引き継ぐ（#T-033）
     $session = load_session($today);
 
     // 1. Auto-close komas from 2+ days ago（全期間。#I-015）
@@ -339,12 +341,48 @@ switch ($action) {
             api_error('すでに終了しています');
         }
 
+        // 中止と同時に押された入力の保存が前後しても落ちないよう、入力欄の値も受け取る
+        if (isset($req['name']))       $k['name']       = mb_substr(trim($req['name']), 0, 200);
+        if (isset($req['project_id'])) $k['project_id'] = koma_project_normalize($req['project_id']);
+
         close_open_segment($k['segments']);
         $elapsed = calc_elapsed($k['segments']);
         $k['total_seconds']    = $elapsed;
         $k['overtime_seconds'] = max(0, $elapsed - $koma_duration);
         $k['status']           = 'closed';
         $k['completed_at']     = now_iso();
+
+        save_session($session);
+
+        // 前の日のコマを中止したら、同じ内容を今日の空きコマへ転記する（#T-031）
+        $extra = [];
+        $today = today_str();
+        if ($target_date < $today && koma_has_input($k)) {
+            koma_carry_over($today);  // 引き継ぎ（#T-033）を先に済ませて、その後ろの空きに入れる
+            $todaySession = load_session($today);
+            // 画面で入力中（保存前）のコマは避ける
+            $skip   = array_map('intval', is_array($req['busy_slots'] ?? null) ? $req['busy_slots'] : []);
+            $copied = koma_put_input($todaySession, ['break_after' => false] + $k, null, $skip, SLOT_MAX);
+            if ($copied !== null) {
+                save_session($todaySession);
+                $extra = ['copied' => $copied, 'copied_date' => $today];
+            } else {
+                $extra = ['copy_failed' => true];
+            }
+        }
+        api_ok(['koma' => $k, 'date' => $target_date] + $extra);
+
+    case 'clear_meta':
+        // 開始していないコマの作業内容とプロジェクトを消す（#T-032）
+        $idx = ensure_koma($session, $slot);
+        $k   = &$session['koma'][$idx];
+
+        if (!koma_is_unstarted($k)) {
+            api_error('開始済みのコマは消せません');
+        }
+
+        $k['name']       = '';
+        $k['project_id'] = '';
 
         save_session($session);
         api_ok(['koma' => $k, 'date' => $target_date]);

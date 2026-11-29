@@ -94,6 +94,8 @@ window.TIER = <?= json_encode([
     'start' => $md['start'],
     'items' => $md['items'],
     'state' => tier_state_export($state),
+    'usagePast' => tier_usage_past($md['start']),
+    'usageDays' => TIER_USAGE_DAYS,
     'limit' => TIER_LIMIT,
     'ringMax' => TIER_RING_MAX,
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;

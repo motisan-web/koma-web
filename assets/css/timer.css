@@ -204,6 +204,19 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
     align-items: center;
     gap: 8px;
 }
+.koma-card__clear {
+    margin-left: auto;
+    display: inline-flex;
+    padding: 4px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+.koma-card__clear[hidden] { display: none; }
+.koma-card__clear:hover { background: var(--bg-input); color: var(--text); }
+.koma-card__clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .koma-card__slot {
     font-size: 11px;
     font-weight: 700;
