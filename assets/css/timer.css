@@ -676,10 +676,6 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
         gap: 12px;
         padding: 0 12px;
     }
-    .site-header__nav-link {
-        padding: 4px 8px;
-        font-size: 12px;
-    }
     .page-main { padding: 16px 12px; }
     .koma-card__time-elapsed { font-size: 18px; }
 }
@@ -949,13 +945,6 @@ button.ach:hover, button.ach:focus-visible { outline: 2px solid var(--highlight)
 @keyframes modal-pop { from { transform: scale(.7); opacity: 0; } }
 @keyframes modal-drop { from { transform: translateY(-16px) scale(.6); opacity: 0; } }
 
-/* スマホではヘッダーのメニューを折り返さず横スクロールにする */
-@media (max-width: 767px) {
-    .site-header__nav { overflow-x: auto; min-width: 0; }
-    .site-header__nav-link { white-space: nowrap; }
-    .site-header__user { display: none; }
-}
-
 /* プロジェクトラベル（#T-008） */
 .pj-label {
     margin-left: 16px;
@@ -1146,3 +1135,20 @@ button.ach:hover, button.ach:focus-visible { outline: 2px solid var(--highlight)
 .stage-day.is-today { outline: 2px solid var(--highlight); outline-offset: 1px; }
 .stage-day.is-miss { background: var(--red-bg); border-color: var(--red); color: var(--red); }
 .stage-day.is-miss b { color: var(--red); }
+
+/* ---- スマホのヘッダー: ロゴ以外は三点リーダーのメニュー（#I-022）。PC 幅には効かせない ---- */
+.site-header__more { display: none; }
+.header-menu { margin: auto; width: min(320px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); color: var(--text); }
+.header-menu::backdrop { background: rgba(0, 0, 0, .5); }
+.header-menu__box { display: flex; flex-direction: column; gap: 4px; padding: 12px; }
+.header-menu__head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 4px 12px; font-size: 12px; color: var(--text-muted); }
+.header-menu__close { width: 44px; height: 44px; border: 0; background: transparent; color: var(--text-muted); font-size: 16px; cursor: pointer; }
+.header-menu__nav { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.header-menu__item { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font-size: 15px; text-align: left; text-decoration: none; cursor: pointer; }
+.header-menu__item:hover { background: var(--bg-soft); }
+.header-menu__item.is-active { background: var(--bg-soft); color: var(--accent-hover); font-weight: 700; }
+@media (max-width: 767px) {
+    .site-header__nav, .site-header__user, .site-header__logout, .site-header__inner > .btn-theme { display: none; }
+    .site-header__more { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: auto; border: 0; background: transparent; color: var(--text); cursor: pointer; }
+    .site-header__more svg { width: 22px; height: 22px; fill: currentColor; }
+}

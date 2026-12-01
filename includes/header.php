@@ -38,8 +38,33 @@ if (function_exists('auth_is_local') && auth_is_local()) {
                 <button type="submit" class="btn-secondary" style="font-size:12px;">ログアウト</button>
             </form>
         <?php endif; ?>
+        <!-- スマホ幅だけ: ロゴ以外は三点リーダーのメニューにまとめる（#I-022） -->
+        <button type="button" class="site-header__more" id="btn-header-menu" aria-label="メニュー" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
     </div>
 </header>
+<dialog class="header-menu" id="header-menu" aria-label="メニュー">
+    <div class="header-menu__box">
+        <div class="header-menu__head">
+            <span><?= htmlspecialchars($currentUser['nickname'] ?? 'もちさん') ?></span>
+            <form method="dialog"><button class="header-menu__close" aria-label="閉じる">✕</button></form>
+        </div>
+        <nav class="header-menu__nav">
+            <?php foreach ($navItems as $page => $item): ?>
+                <a href="<?= htmlspecialchars($item['href']) ?>" class="header-menu__item<?= $currentPage === $page ? ' is-active' : '' ?>"<?= $currentPage === $page ? ' aria-current="page"' : '' ?>><?= htmlspecialchars($item['label']) ?></a>
+            <?php endforeach; ?>
+        </nav>
+        <button type="button" class="header-menu__item" id="header-menu-theme">テーマ切り替え</button>
+        <?php if (function_exists('auth_current_user') && auth_current_user() !== null): ?>
+            <form method="POST" action="/login.php">
+                <input type="hidden" name="action" value="logout">
+                <input type="hidden" name="csrf" value="<?= htmlspecialchars(auth_csrf_token()) ?>">
+                <button type="submit" class="header-menu__item">ログアウト</button>
+            </form>
+        <?php endif; ?>
+    </div>
+</dialog>
 <script>
 (function() {
     var btn = document.getElementById('btn-theme-toggle');
@@ -60,6 +85,11 @@ if (function_exists('auth_is_local') && auth_is_local()) {
         // Sync button icon to current theme
         applyTheme(document.documentElement.dataset.theme || 'dark');
     }
+    var menu = document.getElementById('header-menu');
+    document.getElementById('btn-header-menu').addEventListener('click', function() { menu.showModal(); });
+    // 枠の外（背景）を押したら閉じる
+    menu.addEventListener('click', function(e) { if (e.target === menu) menu.close(); });
+    document.getElementById('header-menu-theme').addEventListener('click', function() { if (btn) btn.click(); });
 })();
 <?php
 // ← → で移動するページ（#T-023 / #T-024）: ヘッダーのタブの並び順で タイマー・Tier・ボード（ローカルだけ）。端まで行ったら反対側の端へ回る

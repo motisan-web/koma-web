@@ -121,6 +121,10 @@
 ## フッター
 - `includes/footer.php` にプロジェクトラベル `pj:koma-web` を出す（サイト側でどのプロジェクトに紐づくか一目でわかるようにするため）。プロジェクト ID を変えたらここも直す。埋め込み（embed.php）では出ない。
 
+## ヘッダー（`includes/header.php`）
+- 767px まではロゴと三点リーダーだけ。ページの移動・テーマ切り替え・ログアウトは `<dialog id="header-menu">` に出す。768px 以上は横並びのナビのまま。
+- ページの一覧は `$navItems` の1つから両方を作る。メニューのテーマ切り替えは、隠れている `#btn-theme-toggle` を押す。
+
 ## テーマ
 - `data/config.json` の `theme` フィールドに保存（`"dark"` / `"light"`）。
 - `api/timer.php` の `set_theme` アクションで保存（slot バリデーション前に配置）。
