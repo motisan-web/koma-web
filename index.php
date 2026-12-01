@@ -429,7 +429,7 @@ function status_class(string $status): string {
                     <b>異常値 <?= count($anomalies) ?>件</b>（<?= KOMA_ANOMALY_MINUTES ?>分以上）
                     <ul class="info-row__list">
                         <?php foreach (array_slice($anomalies, 0, 3) as $a): ?>
-                        <li><a href="/stats.php?tab=day&amp;date=<?= urlencode($a['date']) ?>#koma-row-<?= (int)$a['koma']['id'] ?>"><?= htmlspecialchars((new DateTime($a['date'], $tz2))->format('n/d')) ?> コマ<?= (int)$a['koma']['id'] ?>（<?= (int)round($a['koma']['total_seconds'] / 60) ?>分）</a></li>
+                        <li><a href="/stats.php?tab=day&amp;date=<?= urlencode($a['date']) ?>#koma-row-<?= (int)$a['koma']['id'] ?>"><?= htmlspecialchars((new DateTime($a['date'], $tz2))->format('n/d')) ?> コマ<?= (int)$a['koma']['id'] ?>（<?= (int)round(koma_seconds($a['koma']) / 60) ?>分）</a></li>
                         <?php endforeach; ?>
                     </ul>
                     <?php if (count($anomalies) > 3): ?><span class="sub">ほか <?= count($anomalies) - 3 ?>件は統計で確認できます</span><br><?php endif; ?>

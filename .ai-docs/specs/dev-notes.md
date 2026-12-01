@@ -9,7 +9,7 @@
 - `set_theme` / `get_state` は slot バリデーション前に処理する（slot 不要なアクション）。
 - `reset` アクションは `segments` が空のコマ専用。開始済みコマには適用不可。
 - `round_to_100min` アクションは完了済み + 100分超過コマのみ対象。
-- `edit_koma` アクション（統計の日別表示から呼ぶ）は終わったコマ（completed / closed / auto_closed）のみ対象。時間は合計分数（0〜999の整数）で受け取り、`total_seconds` と `overtime_seconds` を書き換える。segments は変えない。最初の編集時だけ元の値を `original_total_seconds` に残し、`edited_at` を記録する。
+- `edit_koma` アクション（統計の日別表示から呼ぶ）は開始したコマ（completed / closed / auto_closed / running / paused / overtime）が対象。時間は合計分数（0〜999の整数）で受け取り、`total_seconds` と `overtime_seconds` を書き換える。`status`（completed / closed）で完了・中止を選べて、作業中・一時停止中のコマでは必須（`closed` 指定でも auto_closed はそのまま）。終わったコマの segments は変えない。作業中・一時停止中のコマは segments の合計が指定の分数になるよう後ろを切り詰めて終了する（指定が記録より長ければ閉じるだけ）。終わったコマへの `notify_*` は hook を送らない。最初の編集時だけ元の値を `original_total_seconds` に残し、`edited_at` を記録する。
 - `set_slot_count` は JS から `CFG.today` を受け取る（深夜をまたいだとき翌日に書き込まないため）。
 
 ## 日をまたぐ入力の持ち越し（`includes/carry.php`。#T-031 / #T-033）

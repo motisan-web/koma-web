@@ -89,6 +89,29 @@ function close_open_segment(array &$segments): void {
 }
 
 /**
+ * 区間の合計が $seconds になるように後ろを切り詰める（開いている区間は閉じる）。
+ * 記録より長い値のときは閉じるだけ。時間帯の統計に、つけっぱなしの時間が残らないようにする。
+ */
+function trim_segments(array $segments, int $seconds): array {
+    close_open_segment($segments);
+    $out  = [];
+    $left = $seconds;
+    $tz   = new DateTimeZone('Asia/Tokyo');
+    foreach ($segments as $seg) {
+        $start = new DateTime($seg['start'], $tz);
+        $len   = max(0, (new DateTime($seg['end'], $tz))->getTimestamp() - $start->getTimestamp());
+        if ($len >= $left) {
+            $seg['end'] = (clone $start)->modify("+{$left} seconds")->format('c');
+            $out[] = $seg;
+            break;
+        }
+        $out[] = $seg;
+        $left -= $len;
+    }
+    return $out;
+}
+
+/**
  * Collect incomplete komas from yesterday (running/paused/overtime).
  * Returns array of { date, koma } objects.
  */
@@ -418,7 +441,8 @@ switch ($action) {
         if ($idx === -1) api_error('コマが見つかりません');
         $event = $action === 'notify_80min' ? 'koma_80min' : 'koma_100min';
         $k = &$session['koma'][$idx];
-        if (dispatch_koma_hook_once($k, $event, ['slot' => $slot, 'user_id' => CURRENT_USER_ID, 'date' => $target_date], load_config(), 3, 2)) {
+        // 別の画面で終わらせたコマ（統計からの修正など）には通知しない
+        if (!koma_is_ended($k) && dispatch_koma_hook_once($k, $event, ['slot' => $slot, 'user_id' => CURRENT_USER_ID, 'date' => $target_date], load_config(), 3, 2)) {
             save_session($session);
         }
         api_ok(['date' => $target_date]);
@@ -442,12 +466,19 @@ switch ($action) {
         api_ok(['koma' => $k, 'date' => $target_date]);
 
     case 'edit_koma':
-        // 統計画面からの事後編集（#T-002）。完了扱いのコマだけ。時間は合計分数で直す
+        // 統計画面からの事後編集（#T-002）。時間は合計分数で直す。
+        // つけっぱなしのコマ（実行中・超過中・停止中）は、status（completed / closed）を指定して終わらせる（#T-034）
         if ($idx === -1) api_error('コマが見つかりません');
         $k = &$session['koma'][$idx];
-        if (!in_array($k['status'], ['completed', 'closed', 'auto_closed'])) {
-            api_error('完了済みのコマだけ編集できます');
+        $active = in_array($k['status'], ['running', 'paused', 'overtime']);
+        if (!$active && !in_array($k['status'], ['completed', 'closed', 'auto_closed'])) {
+            api_error('開始していないコマは編集できません');
         }
+        $status = $req['status'] ?? null;
+        if ($status !== null && !in_array($status, ['completed', 'closed'], true)) {
+            api_error('状態は完了か中止を指定してください');
+        }
+        if ($active && $status === null) api_error('完了か中止を選んでください');
         $minutes = $req['total_minutes'] ?? null;
         if (!is_numeric($minutes) || (int)$minutes != $minutes || $minutes < 0 || $minutes >= KOMA_ANOMALY_MINUTES) {
             api_error('時間は0〜' . (KOMA_ANOMALY_MINUTES - 1) . '分の整数で入力してください');
@@ -455,7 +486,17 @@ switch ($action) {
 
         // 最初の編集のときだけ元の値を残す（間違えて直したときに戻せるように）
         if (!array_key_exists('original_total_seconds', $k)) {
-            $k['original_total_seconds'] = (int)$k['total_seconds'];
+            $k['original_total_seconds'] = $active ? calc_elapsed($k['segments']) : (int)$k['total_seconds'];
+        }
+        if ($active) {
+            $k['segments']     = trim_segments($k['segments'], (int)$minutes * 60);
+            $last              = $k['segments'] ? end($k['segments']) : null;
+            $k['completed_at'] = $last['end'] ?? now_iso();
+            $k['status']       = $status;
+        } elseif ($status === 'completed') {
+            $k['status'] = 'completed';
+        } elseif ($status === 'closed' && $k['status'] === 'completed') {
+            $k['status'] = 'closed';  // もともと中止・自動中止のコマはそのまま
         }
         $k['total_seconds']    = (int)$minutes * 60;
         $k['overtime_seconds'] = max(0, $k['total_seconds'] - $koma_duration);

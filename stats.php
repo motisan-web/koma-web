@@ -61,7 +61,7 @@ function fmt_min(int $sec): string {
                         <?= htmlspecialchars($a['date']) ?> コマ<?= (int)$a['koma']['id'] ?>
                     </a>
                     — <?= htmlspecialchars($a['koma']['name'] ?: '(内容なし)') ?>
-                    （<?= fmt_min((int)$a['koma']['total_seconds']) ?>）
+                    （<?= fmt_min(koma_seconds($a['koma'])) ?>）
                 </li>
             <?php endforeach; ?>
         </ul>
@@ -101,7 +101,7 @@ function fmt_min(int $sec): string {
     $komaValue   = 0.0;  // トップと同じ数え方（分数 ÷ 80。短い完了は80分扱い。中止は実分数）
     usort($komas, fn($a, $b) => (int)$a['id'] <=> (int)$b['id']);
     foreach ($komas as $k) {
-        $totalSec += (int)($k['total_seconds'] ?? 0);
+        $totalSec += koma_seconds($k);  // 作業中のコマは今までの経過
         if (koma_is_completed($k)) $komaCount++;
         $komaValue += koma_value($k);
     }
@@ -136,9 +136,10 @@ function fmt_min(int $sec): string {
             </thead>
             <tbody>
             <?php foreach ($komas as $i => $k):
-                $sec     = (int)($k['total_seconds'] ?? 0);
-                $overSec = (int)($k['overtime_seconds'] ?? 0);
                 $status  = $k['status'] ?? 'idle';
+                $active  = in_array($status, ['running', 'overtime', 'paused'], true);
+                $sec     = koma_seconds($k);
+                $overSec = $active ? max(0, $sec - $komaDur * 60) : (int)($k['overtime_seconds'] ?? 0);
                 $badgeCls = match($status) {
                     'completed', 'overtime_max'  => 'badge-green',
                     'running', 'overtime'         => 'badge-blue',
@@ -156,7 +157,7 @@ function fmt_min(int $sec): string {
                     default        => '未実行',
                 };
             ?>
-                <?php $anomaly = koma_is_anomaly($k); $editable = koma_is_ended($k) && $status !== 'overtime_max'; ?>
+                <?php $anomaly = koma_is_anomaly($k); $editable = $active || (koma_is_ended($k) && $status !== 'overtime_max'); ?>
                 <tr id="koma-row-<?= (int)$k['id'] ?>" class="<?= $anomaly ? 'is-anomaly' : '' ?>">
                     <td style="color:var(--text-muted);">コマ<?= (int)$k['id'] ?></td>
                     <td><?= htmlspecialchars($k['name'] ?: '—') ?></td>
@@ -179,11 +180,16 @@ function fmt_min(int $sec): string {
                     <td colspan="7">
                         <form class="koma-edit-form" data-slot="<?= (int)$k['id'] ?>">
                             <label>時間（分）<input type="number" name="total_minutes" min="0" max="<?= KOMA_ANOMALY_MINUTES - 1 ?>" step="1" required value="<?= intdiv($sec, 60) ?>"></label>
+                            <label>状態<select name="status">
+                                <option value="completed"<?= $status === 'completed' ? ' selected' : '' ?>>完了</option>
+                                <option value="closed"<?= $status !== 'completed' ? ' selected' : '' ?>>中止</option>
+                            </select></label>
                             <label>内容<input type="text" name="name" maxlength="200" value="<?= htmlspecialchars($k['name'] ?? '') ?>"></label>
                             <label>プロジェクト<span class="project-field"><span class="project-field__prefix">#project/</span><input type="text" name="project_id" maxlength="100" placeholder="続きを入力" value="<?= htmlspecialchars(koma_project_suffix($k['project_id'] ?? '')) ?>"></span></label>
                             <button type="submit" class="btn btn-complete" style="font-size:12px;">保存</button>
                             <button type="button" class="btn-secondary btn-edit-cancel" style="font-size:12px;">キャンセル</button>
                             <span class="koma-edit-error"></span>
+                            <?php if ($active): ?><span class="koma-edit-note">このコマはまだ終わっていません。実際に作業した分数を入れて保存すると、タイマーを止めて終了します。</span><?php endif; ?>
                         </form>
                     </td>
                 </tr>
@@ -366,7 +372,7 @@ function fmt_min(int $sec): string {
 <?php if ($tab === "day"): ?>
 <script src="/assets/js/project-id.js"></script>
 <script>
-// 完了コマの事後編集（#T-002）
+// コマの事後編集（#T-002 / #T-034）
 (() => {
     const date = <?= json_encode($selDate) ?>;
     document.querySelectorAll(".btn-edit-koma").forEach(btn => {
@@ -391,6 +397,7 @@ function fmt_min(int $sec): string {
                     date,
                     slot: +form.dataset.slot,
                     total_minutes: +form.elements.namedItem("total_minutes").value,
+                    status: form.elements.namedItem("status").value,
                     name: form.elements.namedItem("name").value,
                     project_id: KomaProject.full(form.elements.namedItem("project_id").value),
                 }),
