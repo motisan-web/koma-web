@@ -260,16 +260,63 @@ async function doReset(slot) {
     renderKoma(slot);
 }
 
+// 消しゴムで消した内容（新しいものが後ろ。ページを開いている間だけ覚える。#T-035）
+const clearUndo = [];
+let _undoFresh = false;  // 消した直後でまだ何も入力していない（入力欄にいても Ctrl+Z を取り消しに使う）
+
+function showToast(message, action) {
+    let el = document.getElementById('toast');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'toast';
+        el.className = 'toast';
+        el.setAttribute('role', 'status');
+        el.innerHTML = '<span></span><button type="button" class="toast__action"></button>';
+        document.body.appendChild(el);
+    }
+    const btn = el.querySelector('button');
+    el.querySelector('span').textContent = message;
+    btn.hidden = !action;
+    btn.textContent = action?.label ?? '';
+    btn.onclick = action ? action.run : null;
+    el.classList.add('is-on');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('is-on'), 6000);
+}
+
+async function doUndoClear() {
+    const last = clearUndo.pop();
+    if (!last) return;
+    _undoFresh = false;
+    const nameInput = document.getElementById(`koma-name-${last.slot}`);
+    const projInput = document.getElementById(`koma-project-${last.slot}`);
+    const k = komaState[last.slot];
+    // 消したあとに入力や開始があったコマは上書きしない
+    if (!nameInput || !projInput || (k && (k.status !== 'idle' || k.segments?.length)) || nameInput.value || projInput.value) {
+        showToast(`コマ ${last.slot} は使われているので戻せませんでした`);
+        return;
+    }
+    nameInput.value = last.name;
+    projInput.value = last.project;
+    await doUpdateMeta(last.slot, last.name, last.project);
+    showToast('元に戻しました');
+}
+
 async function doClearMeta(slot) {
     // 先に入力欄を空にする（待っている自動保存が古い内容を書き戻さないように）
     const nameInput = document.getElementById(`koma-name-${slot}`);
     const projInput = document.getElementById(`koma-project-${slot}`);
+    const before = { slot, name: nameInput?.value ?? '', project: projInput?.value ?? '' };
     if (nameInput) nameInput.value = '';
     if (projInput) projInput.value = '';
     const res = await apiCall('clear_meta', { slot });
     if (!res.ok) { console.error('clear failed', res.error); return; }
     komaState[slot] = res.koma;
     renderKoma(slot);
+    if (!before.name && !before.project) return;  // 消すものがなかった
+    clearUndo.push(before);
+    _undoFresh = true;
+    showToast('リセットしました（Ctrl+Z で戻す）', { label: '戻す', run: doUndoClear });
 }
 
 // 後から追加されるカードにも効くように document でまとめて受ける
@@ -279,6 +326,16 @@ function initClearButtons() {
     document.addEventListener('click', e => {
         const btn = e.target.closest('.koma-card__clear');
         if (btn) doClearMeta(+btn.dataset.slot);
+    });
+    // Ctrl+Z（Mac は ⌘Z）で消した内容を戻す。文字を打っている途中は、入力欄の取り消しをそのまま使う
+    document.addEventListener('input', () => { _undoFresh = false; });
+    document.addEventListener('keydown', e => {
+        if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || e.repeat) return;
+        const el = document.activeElement;
+        const inText = !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type === 'text'));
+        if (!clearUndo.length || (inText && !_undoFresh)) return;
+        e.preventDefault();
+        doUndoClear();
     });
 }
 
