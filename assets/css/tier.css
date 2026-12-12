@@ -40,7 +40,7 @@
 
 /* --- 一覧 --- */
 .tier-tasks { list-style: none; margin: 0; padding: 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
-.tier-tasks li { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--border); transition: opacity .25s, transform .25s; }
+.tier-tasks li { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--border); transition: opacity .25s, transform .25s; }
 .tier-tasks li:first-child { border-top: 0; }
 .tier-tasks li.is-leaving { opacity: 0; transform: translateX(14px); }
 .tier-tasks li.is-entering { animation: tier-in .35s ease; }
@@ -50,6 +50,13 @@
 .tier-tasks__empty { justify-content: center; color: var(--text-muted); }
 .tier-memo-btn { font-size: 12px; color: var(--text-muted); background: transparent; border: 1px solid var(--border); border-radius: 999px; padding: 1px 10px; flex: none; }
 .tier-memo-btn.has { color: var(--accent); border-color: var(--accent); }
+/* 項目の説明（i ボタンで行の下に開く）。押せる範囲は見た目より広くする */
+.tier-info-btn { position: relative; width: 22px; height: 22px; padding: 0; margin-right: -4px; flex: none; font: italic 700 13px/1 Georgia, serif; background: transparent; border: 1px solid var(--border); border-radius: 50px; }
+.tier-info-btn::after { content: ""; position: absolute; inset: -9px -5px; }
+.tier .tier-info-btn[aria-expanded="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.tier-info { flex-basis: 100%; margin-top: -4px; padding: 8px 10px; font-size: 13px; color: var(--text); background: var(--bg-soft); border-radius: 8px; overflow-wrap: anywhere; }
+.tier-info[hidden] { display: none; }
+.tier-info p { margin: 0; }
 
 .tier-more { margin-top: 14px; text-align: center; }
 .tier-more button { font-size: 13px; color: var(--text-muted); background: transparent; border: 0; text-decoration: underline; text-underline-offset: 3px; }

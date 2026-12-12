@@ -32,7 +32,8 @@ function tier_vault_dir(): string {
 
 /**
  * 作業日.md の Tier ブロックを読む。
- * 戻り値: ok / error / week（"Week1"）/ start / end（Y-m-d）/ items（id, title, done, spare, image）
+ * 戻り値: ok / error / week（"Week1"）/ start / end（Y-m-d）/ items（id, title, done, spare, image, info）
+ * info は項目行のすぐ下に続く「タブ1段 + - info: 本文」の行（説明。なければ空の配列）。
  */
 function tier_read_md(?string $today = null): array {
     $path = tier_vault_dir() . '/' . TIER_MD_FILE;
@@ -46,7 +47,14 @@ function tier_read_md(?string $today = null): array {
 
     $items = [];
     $week  = null;
+    $last  = null;   // 説明の行を受け付ける項目（直前が項目行か、その説明の行のときだけ）
     foreach (preg_split('/\r\n|\r|\n/', $block) as $line) {
+        if ($last !== null && preg_match('/^\t- info:(.*)$/u', $line, $m)) {
+            $text = trim($m[1]);
+            if ($text !== '') $items[$last]['info'][] = $text;
+            continue;
+        }
+        $last = null;
         // 行頭が「数字. [ ] / [x] id:xxxx-題名」の行だけ。字下げされた行（プールの中身）は対象外
         if (preg_match('/^\d+\.\s+\[([ xX])\]\s+id:([0-9A-Za-z]{4})-(.+)$/u', $line, $m)) {
             $title = trim(preg_replace('/\s*✅\s*\d{4}-\d{2}-\d{2}\s*$/u', '', $m[3]));
@@ -57,7 +65,9 @@ function tier_read_md(?string $today = null): array {
                 'done'  => $m[1] !== ' ',
                 'spare' => strpos($title, TIER_SPARE_PREFIX) === 0,
                 'image' => in_array($id, TIER_IMAGE_IDS, true),
+                'info'  => [],
             ];
+            $last = count($items) - 1;
             continue;
         }
         if ($week === null && preg_match('/(Week\d+)の集計週は(\d{2})-(\d{2})〜(\d{2})-(\d{2})/u', $line, $m)) {

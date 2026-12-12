@@ -17,6 +17,7 @@
     let state = normalize(T.state);
     let entering = {};
     let editing = null;
+    const openInfo = {};   // 説明を開いている項目（一覧を描き直しても閉じない）
 
     const $ = id => document.getElementById(id);
     function el(tag, cls, text) {
@@ -82,6 +83,24 @@
         };
         li.appendChild(cb);
         li.appendChild(el('span', 'tier-tasks__title', it.title.replace(SPARE, '')));
+        let info = null;
+        if (it.info && it.info.length) {
+            info = el('div', 'tier-info');
+            info.id = 'info-' + it.id;
+            it.info.forEach(line => info.appendChild(el('p', '', line)));
+            info.hidden = !openInfo[it.id];
+            const i = el('button', 'tier-info-btn', 'i');
+            i.type = 'button';
+            i.setAttribute('aria-label', it.title + ' の説明');
+            i.setAttribute('aria-controls', info.id);
+            i.setAttribute('aria-expanded', String(!info.hidden));
+            i.onclick = () => {
+                info.hidden = !info.hidden;
+                openInfo[it.id] = !info.hidden;
+                i.setAttribute('aria-expanded', String(!info.hidden));
+            };
+            li.appendChild(i);
+        }
         const memo = state.memos[it.id];
         const m = el('button', 'tier-memo-btn' + (memo ? ' has' : ''), memo ? 'メモ ●' : 'メモ');
         m.type = 'button';
@@ -93,6 +112,7 @@
             $('memo-dialog').showModal();
         };
         li.appendChild(m);
+        if (info) li.appendChild(info);
         return li;
     }
 
