@@ -5,6 +5,7 @@
 $currentPage = basename($_SERVER['PHP_SELF'], '.php');
 $navItems = [
     'index'    => ['label' => 'タイマー', 'href' => '/'],
+    'mock'     => ['label' => 'モック',   'href' => '/mock.php'],  // 1コマに内容を複数入れる版を試す（#T-037）
     'tier'     => ['label' => 'Tier',     'href' => '/tier.php'],
     'timemanage' => ['label' => '時間管理', 'href' => '/timemanage.php'],
     'stats'    => ['label' => '統計',     'href' => '/stats.php'],
@@ -14,7 +15,7 @@ $navItems = [
 ];
 // ボードはローカル専用（本番には読むプロジェクトがない）
 if (function_exists('auth_is_local') && auth_is_local()) {
-    $navItems = array_slice($navItems, 0, 2, true) + ['board' => ['label' => 'ボード', 'href' => '/board.php']] + array_slice($navItems, 2, null, true);
+    $navItems = array_slice($navItems, 0, 3, true) + ['board' => ['label' => 'ボード', 'href' => '/board.php']] + array_slice($navItems, 2, null, true);
 }
 ?>
 <header class="site-header">
@@ -93,8 +94,8 @@ if (function_exists('auth_is_local') && auth_is_local()) {
     document.getElementById('header-menu-theme').addEventListener('click', function() { if (btn) btn.click(); });
 })();
 <?php
-// ← → で移動するページ（#T-023 / #T-024 / #T-036）: ヘッダーのタブの並び順で タイマー・Tier・ボード（ローカルだけ）・時間管理。端まで行ったら反対側の端へ回る
-$arrowPages = array_values(array_filter(array_keys($navItems), fn($p) => in_array($p, ['index', 'tier', 'board', 'timemanage'], true)));
+// ← → で移動するページ（#T-023 / #T-024 / #T-036 / #T-037）: ヘッダーのタブの並び順で タイマー・モック・Tier・ボード（ローカルだけ）・時間管理。端まで行ったら反対側の端へ回る
+$arrowPages = array_values(array_filter(array_keys($navItems), fn($p) => in_array($p, ['index', 'mock', 'tier', 'board', 'timemanage'], true)));
 if (in_array($currentPage, $arrowPages, true)):
     $arrowHrefs = array_map(fn($p) => $navItems[$p]['href'], $arrowPages);
     $arrowIx    = array_search($currentPage, $arrowPages, true);

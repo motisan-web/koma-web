@@ -1,0 +1,60 @@
+/* モックタブ（#T-037）。カードの見た目は timer.css の .koma-card をそのまま使う */
+.mock-note {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    color: var(--text-muted);
+    font-size: 13px;
+}
+.mock-note span { flex: 1; }
+.mock-note b { color: var(--text); }
+
+.mock-time-label { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+
+.mock-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.mock-items:empty { display: none; }
+.mock-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 4px;
+    border-radius: var(--radius-sm);
+}
+.mock-item.is-current { background: var(--bg-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.mock-item input[type="checkbox"] { flex: none; accent-color: var(--accent); }
+.mock-item__text {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    padding: 4px 2px;
+    font: inherit;
+    outline: none;
+}
+.mock-item__text:focus { background: var(--bg-input); }
+.mock-item.is-done .mock-item__text { color: var(--text-muted); text-decoration: line-through; }
+.mock-item__lap { flex: none; font-size: 11px; color: var(--text-muted); }
+.mock-item__del {
+    flex: none;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+}
+.mock-item__del:hover { background: var(--bg-input); color: var(--text); }
+.koma-card__actions [hidden] { display: none; }
+.koma-card__clear svg path { fill: none; }
