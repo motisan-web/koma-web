@@ -6,6 +6,7 @@ $currentPage = basename($_SERVER['PHP_SELF'], '.php');
 $navItems = [
     'index'    => ['label' => 'タイマー', 'href' => '/'],
     'tier'     => ['label' => 'Tier',     'href' => '/tier.php'],
+    'timemanage' => ['label' => '時間管理', 'href' => '/timemanage.php'],
     'stats'    => ['label' => '統計',     'href' => '/stats.php'],
     'calendar' => ['label' => 'カレンダー', 'href' => '/calendar.php'],
     'settings' => ['label' => '設定',     'href' => '/settings.php'],
@@ -92,8 +93,8 @@ if (function_exists('auth_is_local') && auth_is_local()) {
     document.getElementById('header-menu-theme').addEventListener('click', function() { if (btn) btn.click(); });
 })();
 <?php
-// ← → で移動するページ（#T-023 / #T-024）: ヘッダーのタブの並び順で タイマー・Tier・ボード（ローカルだけ）。端まで行ったら反対側の端へ回る
-$arrowPages = array_values(array_filter(array_keys($navItems), fn($p) => in_array($p, ['index', 'tier', 'board'], true)));
+// ← → で移動するページ（#T-023 / #T-024 / #T-036）: ヘッダーのタブの並び順で タイマー・Tier・ボード（ローカルだけ）・時間管理。端まで行ったら反対側の端へ回る
+$arrowPages = array_values(array_filter(array_keys($navItems), fn($p) => in_array($p, ['index', 'tier', 'board', 'timemanage'], true)));
 if (in_array($currentPage, $arrowPages, true)):
     $arrowHrefs = array_map(fn($p) => $navItems[$p]['href'], $arrowPages);
     $arrowIx    = array_search($currentPage, $arrowPages, true);

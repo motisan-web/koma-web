@@ -114,9 +114,16 @@
 - 履歴エリアは過去14日・最大40件の完了コマを表示。「コピー」は、未実行かつ作業内容・プロジェクトが空（保存前の入力欄も含む）の先頭スロットに転記する。入力済みの未実行コマは上書きしない。
 - トップ（index.php、埋め込み以外）の Lv は累計コマ数 ÷ 6 の切り捨て。PHP は今日以外の累計（`homeStats.pastTotal`）と連続記録・カレンダーの日別値を `CFG.homeStats` で渡し、今日の分は JS が `komaState` から毎秒計算して見出し「M/DD（N.Nコマ）」・Lv・累計を更新する（`updateSummary()`）。前日の未完了コマは今日の分に含めない。
 - カレンダーは折りたたみ（`.fold`、初期は閉じる）で、初めて開いたときに描く。履歴と実績の進捗も同じ `.fold` の仕組みで開閉する。`data-remember` を付けた `.fold`（今は実績の進捗だけ。初期は開く）は開閉を localStorage（`koma-fold:<id>`）に覚える。
-- ← → でヘッダーのタブの並び順に タイマー・Tier・ボード（ローカルだけ）を移動する（`includes/header.php`。#T-023 / #T-024）。端からは反対の端へ回る。入力欄・モーダル中・修飾キー付き・押しっぱなしは無効。
+- ← → でヘッダーのタブの並び順に タイマー・Tier・ボード（ローカルだけ）・時間管理を移動する（`includes/header.php`。#T-023 / #T-024 / #T-036）。端からは反対の端へ回る。入力欄・モーダル中・修飾キー付き・押しっぱなしは無効。
 - 0時を過ぎたら（日本時間の日付が `CFG.today` と変わったら）トップを再読み込みする（`initDayChange()`）。30秒ごと・タブに戻ったとき・入力欄を離れたときに確かめ、入力中は待つ。実行中のコマは前日のセッションに残り、再読み込み後は「前日の未完了コマ」に出る。
 - ツールチップは `data-tip` 属性に入れた HTML を出す（`initTooltip()`）。innerHTML で入るので、利用者の入力を入れるときは必ずエスケープする。
+
+## 時間管理タブ（`timemanage.php`。#T-036）
+- 別アプリ time-manage を iframe で表示するだけのページ（ヘッダーあり・フッターなし。高さは画面からヘッダーを引いた分）。iframe はこのページを開いたときに読み込む（他のタブは読み込まない）。
+- URL は `config.json` の `time_manage_url`（既定は `includes/config.php` の `https://i381.motisan.info/?embed=1`）。設定に値がなく、ローカルで開いているときは `time_manage_url()` が `https://time-manage.local/?embed=1` に替える。
+- ログインは time-manage 側のもの（koma-web とは別）。同じ motisan.info の下で same-site なので iframe 内でも Cookie が使える。time-manage は `frame-ancestors` で `*.motisan.info` と `koma-web.local` だけ許す。
+- iframe の中にフォーカスがあるあいだは ← → が koma-web に届かない（iframe 内をクリックしたあとは、枠の外をクリックすれば効く）。
+- 内蔵ブラウザ（Claude のブラウザペイン）は iframe を描かない。確認は Chrome で行う。
 
 ## フッター
 - `includes/footer.php` にプロジェクトラベル `pj:koma-web` を出す（サイト側でどのプロジェクトに紐づくか一目でわかるようにするため）。プロジェクト ID を変えたらここも直す。埋め込み（embed.php）では出ない。

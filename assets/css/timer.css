@@ -1152,3 +1152,15 @@ button.ach:hover, button.ach:focus-visible { outline: 2px solid var(--highlight)
     .site-header__more { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: auto; border: 0; background: transparent; color: var(--text); cursor: pointer; }
     .site-header__more svg { width: 22px; height: 22px; fill: currentColor; }
 }
+
+/* --- 時間管理タブ（time-manage を iframe で表示。#T-036） --- */
+.page-main--embed { max-width: none; padding: 0; }
+.tm-frame {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 53px);
+    height: calc(100dvh - 53px); /* ヘッダー52px + 罫線 */
+    min-height: 480px;
+    border: 0;
+    background: var(--bg-card);
+}
