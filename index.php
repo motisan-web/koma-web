@@ -159,7 +159,7 @@ function status_class(string $status): string {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>コマタイマー</title>
-    <link rel="stylesheet" href="/assets/css/timer.css">
+    <link rel="stylesheet" href="/assets/css/timer.css?v=<?= filemtime(__DIR__ . '/assets/css/timer.css') ?>">
 </head>
 <body>
 <?php if (!$isEmbed): ?>

@@ -23,7 +23,7 @@ $scan        = board_scan();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>ボード — コマタイマー</title>
-    <link rel="stylesheet" href="/assets/css/timer.css">
+    <link rel="stylesheet" href="/assets/css/timer.css?v=<?= filemtime(__DIR__ . '/assets/css/timer.css') ?>">
     <link rel="stylesheet" href="/assets/css/board.css">
 </head>
 <body class="board-page">

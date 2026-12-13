@@ -49,7 +49,7 @@ $csrf       = auth_csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $isRegister ? 'アカウント登録' : 'ログイン' ?> — コマタイマー</title>
-    <link rel="stylesheet" href="/assets/css/timer.css">
+    <link rel="stylesheet" href="/assets/css/timer.css?v=<?= filemtime(__DIR__ . '/assets/css/timer.css') ?>">
 </head>
 <body>
 <main class="page-main" style="max-width:420px; padding-top:64px;">

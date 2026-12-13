@@ -48,7 +48,7 @@ $md = fn(string $ymd) => (int)substr($ymd, 5, 2) . '/' . (int)substr($ymd, 8, 2)
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>カレンダー — コマタイマー</title>
-    <link rel="stylesheet" href="/assets/css/timer.css">
+    <link rel="stylesheet" href="/assets/css/timer.css?v=<?= filemtime(__DIR__ . '/assets/css/timer.css') ?>">
     <link rel="stylesheet" href="/assets/css/calendar.css">
 </head>
 <body>

@@ -20,7 +20,7 @@ $tmUrl       = time_manage_url($config);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>時間管理 — コマタイマー</title>
-    <link rel="stylesheet" href="/assets/css/timer.css">
+    <link rel="stylesheet" href="/assets/css/timer.css?v=<?= filemtime(__DIR__ . '/assets/css/timer.css') ?>">
 </head>
 <body class="tm-page">
 <?php include __DIR__ . '/includes/header.php'; ?>

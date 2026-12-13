@@ -25,7 +25,7 @@ $offDays     = koma_week_off_days($config['week_off_days'] ?? null);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ステージのデバッグ — コマタイマー</title>
-    <link rel="stylesheet" href="/assets/css/timer.css">
+    <link rel="stylesheet" href="/assets/css/timer.css?v=<?= filemtime(__DIR__ . '/assets/css/timer.css') ?>">
     <style>
         .sd-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
         @media (max-width: 700px) { .sd-layout { grid-template-columns: minmax(0, 1fr); } }

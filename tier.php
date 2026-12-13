@@ -23,7 +23,7 @@ $fmt         = fn(string $d) => substr($d, 5, 2) . '-' . substr($d, 8, 2);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tier — コマタイマー</title>
-    <link rel="stylesheet" href="/assets/css/timer.css">
+    <link rel="stylesheet" href="/assets/css/timer.css?v=<?= filemtime(__DIR__ . '/assets/css/timer.css') ?>">
     <link rel="stylesheet" href="/assets/css/tier.css">
 </head>
 <body>

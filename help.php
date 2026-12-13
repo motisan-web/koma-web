@@ -12,7 +12,7 @@ $currentUser = get_koma_user();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>使い方 — コマタイマー</title>
-    <link rel="stylesheet" href="/assets/css/timer.css">
+    <link rel="stylesheet" href="/assets/css/timer.css?v=<?= filemtime(__DIR__ . '/assets/css/timer.css') ?>">
     <style>
         .help-section { margin-bottom: 32px; }
         .help-section h2 { font-size:15px; font-weight:700; margin-bottom:12px; color:var(--text); border-left:3px solid var(--accent); padding-left:10px; }
