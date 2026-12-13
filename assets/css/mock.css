@@ -31,7 +31,9 @@
     padding: 3px 6px;
     border-radius: var(--radius-sm);
 }
-.mock-item.is-current { background: var(--bg-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.mock-item.is-current { background: var(--bg-soft); }
+.mock-item.is-copyable { cursor: pointer; }
+.mock-item.is-copyable:hover { background: var(--bg-input); }
 .mock-item__text { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
 .mock-item:not(.is-current) .mock-item__text { color: var(--text-muted); }
 .mock-item__lap { flex: none; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -44,7 +46,9 @@
     padding: 2px 6px;
     border-radius: var(--radius-sm);
 }
-.mock-item__copy:hover { background: var(--bg-input); color: var(--text); }
+.mock-item__copy { display: inline-flex; }
+.mock-item__copy svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mock-item.is-copyable:hover .mock-item__copy { color: var(--text); }
 .mock-items[hidden], .mock-next[hidden], .mock-fold[hidden] { display: none; }
 .mock-fold {
     text-align: left;

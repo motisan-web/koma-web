@@ -4,7 +4,7 @@
  *
  * 行は「そのときやっていたこと」の記録（ToDo ではない）。
  * - 入力欄に入れて Enter → その作業を始める（前の行は終わっていなくても次へ進む）。止まっていたらタイマーも動かす
- * - 行の「↩」→ その文字を入力欄に写してフォーカス。そのまま Enter でもう一度始める／書き換えてから Enter もできる
+ * - 行を押す（右のコピーのアイコンも同じ）→ その文字を入力欄に写してフォーカス。そのまま Enter でもう一度始める／書き換えてから Enter もできる
  * - 各行の分数 = その行を始めてから次の行を始めるまでの経過（停止中は数えない）
  * - 完了したコマは畳む（いちばん長くやった行と件数だけ出す。押すと開く）
  */
@@ -141,13 +141,15 @@
             lap.className = 'mock-item__lap';
             li.append(txt, lap);
             if (!done) {
+                // 行のどこを押しても入力欄に写す。アイコンは「写せる」ことを見せる目印
                 var copy = document.createElement('button');
                 copy.type = 'button';
                 copy.className = 'mock-item__copy';
-                copy.textContent = '↩';
-                copy.title = '入力欄に写す（Enter でもう一度始める）';
+                copy.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
                 copy.setAttribute('aria-label', '「' + it.text + '」を入力欄に写す');
-                copy.addEventListener('click', function () {
+                li.classList.add('is-copyable');
+                li.title = '押すと入力欄に写す（Enter でもう一度始める）';
+                li.addEventListener('click', function () {
                     next.value = it.text;
                     next.focus();
                     next.setSelectionRange(next.value.length, next.value.length);
