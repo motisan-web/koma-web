@@ -63,3 +63,70 @@
 }
 .koma-card__actions [hidden] { display: none; }
 .koma-card__clear svg path { fill: none; }
+
+/* パターンの見出しと説明 */
+.mock-desc { margin: -10px 0 14px; font-size: 13px; color: var(--text-muted); }
+.mock-sub { font-weight: 400; }
+.mock-area[hidden] { display: none; }
+.mock-area:empty { display: none; }
+.mock-area { display: flex; flex-direction: column; gap: 6px; }
+
+/* B・E: 今の1行（大きく） */
+.mock-now { display: flex; align-items: baseline; gap: 8px; padding: 4px 2px; }
+.mock-now__label { flex: none; font-size: 11px; color: var(--text-muted); }
+.mock-now__text { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.mock-now__lap { flex: none; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+/* B・D・E: チップ */
+.mock-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mock-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.mock-chip:hover:not(:disabled) { background: var(--bg-input); color: var(--text); }
+.mock-chip:disabled { cursor: default; }
+.mock-chip.is-current { color: var(--text); background: var(--bg-soft); border-color: transparent; }
+.mock-chip__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mock-chip__lap { flex: none; font-variant-numeric: tabular-nums; opacity: .8; }
+.mock-chip__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+
+/* C: ほか N件 */
+.mock-more {
+    align-self: flex-start;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    padding: 2px 6px;
+    cursor: pointer;
+}
+.mock-more:hover { color: var(--text); }
+
+/* D: 帯 */
+.mock-bar { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; background: var(--bg-input); }
+.mock-bar__seg { flex: 1 1 0; min-width: 3px; transition: flex-grow .5s linear; }
+
+/* E: 履歴ボタン */
+.mock-hist-btn {
+    flex: none;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 11px;
+    padding: 2px 8px;
+    cursor: pointer;
+}
+.mock-hist-btn:hover { background: var(--bg-input); color: var(--text); }

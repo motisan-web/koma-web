@@ -31,9 +31,35 @@ $currentUser = get_koma_user();
         <button type="button" class="btn-secondary" id="mock-reset">全部消す</button>
     </div>
 
+    <!-- パターンごとに別のデータ（localStorage のキーが別）。data-pattern で行の見せ方を変える -->
     <section class="panel today-panel">
-        <h2 class="panel__title"><span id="mock-title">今日のコマ</span><span class="sub" id="mock-goal"></span></h2>
-        <div class="koma-grid" id="mock-grid"></div>
+        <h2 class="panel__title">A. 行を並べる<span class="sub mock-sub" data-total="A"></span></h2>
+        <p class="mock-desc">今の形。やったことが1行ずつ下へ増える。行を押すと入力欄に写す。</p>
+        <div class="koma-grid mock-board" data-pattern="list" data-key="A" data-cards="6"></div>
+    </section>
+
+    <section class="panel today-panel">
+        <h2 class="panel__title">B. 今だけ大きく・前はチップ<span class="sub mock-sub" data-total="B"></span></h2>
+        <p class="mock-desc">今やっていることを大きく1行。前にやったことは小さなチップで横に並ぶ（同じ内容は1つにまとめて分数を足す）。チップを押すと入力欄に写す。</p>
+        <div class="koma-grid mock-board" data-pattern="chips" data-key="B" data-cards="3"></div>
+    </section>
+
+    <section class="panel today-panel">
+        <h2 class="panel__title">C. 直近3行だけ<span class="sub mock-sub" data-total="C"></span></h2>
+        <p class="mock-desc">A と同じ行だが、見えるのは直近の3行まで。それより前は「ほか N件」で開く。</p>
+        <div class="koma-grid mock-board" data-pattern="recent" data-key="C" data-cards="3"></div>
+    </section>
+
+    <section class="panel today-panel">
+        <h2 class="panel__title">D. 帯で見る<span class="sub mock-sub" data-total="D"></span></h2>
+        <p class="mock-desc">コマの時間を、やったことごとに色分けした帯で見せる。下のチップは色と対応し、押すと入力欄に写す。</p>
+        <div class="koma-grid mock-board" data-pattern="bar" data-key="D" data-cards="3"></div>
+    </section>
+
+    <section class="panel today-panel">
+        <h2 class="panel__title">E. 入力欄1つだけ<span class="sub mock-sub" data-total="E"></span></h2>
+        <p class="mock-desc">いちばん koma-web に近い形。カードには「いま」の1行と入力欄だけ。前にやったことは入力欄の候補（入力し始めると出る）と「履歴」ボタンから選ぶ。</p>
+        <div class="koma-grid mock-board" data-pattern="input" data-key="E" data-cards="3"></div>
     </section>
 </main>
 
@@ -48,7 +74,7 @@ $currentUser = get_koma_user();
         </div>
 
         <button type="button" class="mock-fold" data-ref="fold" hidden></button>
-        <ol class="mock-items" data-ref="items"></ol>
+        <div class="mock-area" data-ref="area"></div>
         <input type="text" class="koma-card__name-input mock-next" data-ref="next" placeholder="やることを入れて Enter で開始">
 
         <div class="project-field koma-card__project-field">
