@@ -31,35 +31,37 @@ $currentUser = get_koma_user();
         <button type="button" class="btn-secondary" id="mock-reset">全部消す</button>
     </div>
 
-    <!-- パターンごとに別のデータ（localStorage のキーが別）。data-pattern で行の見せ方を変える -->
+    <!-- パターンごとに別のデータ（localStorage のキーが別） -->
     <section class="panel today-panel">
-        <h2 class="panel__title">A. 行を並べる<span class="sub mock-sub" data-total="A"></span></h2>
-        <p class="mock-desc">今の形。やったことが1行ずつ下へ増える。行を押すと入力欄に写す。</p>
+        <h2 class="panel__title">A. カード・行を並べる<span class="sub mock-sub" data-total="A"></span></h2>
+        <p class="mock-desc">今の形。やったことが1行ずつ下へ増え、プログレスバーはやったことごとに色分けされる（行の点と同じ色）。行を押すと入力欄に写す。</p>
         <div class="koma-grid mock-board" data-pattern="list" data-key="A" data-cards="6"></div>
     </section>
 
+    <p class="mock-divider">ここから下は、カードをやめた別の作りの案（どれもデータは別）</p>
+
     <section class="panel today-panel">
-        <h2 class="panel__title">B. 今だけ大きく・前はチップ<span class="sub mock-sub" data-total="B"></span></h2>
-        <p class="mock-desc">今やっていることを大きく1行。前にやったことは小さなチップで横に並ぶ（同じ内容は1つにまとめて分数を足す）。チップを押すと入力欄に写す。</p>
-        <div class="koma-grid mock-board" data-pattern="chips" data-key="B" data-cards="3"></div>
+        <h2 class="panel__title">B. 集中画面<span class="sub mock-sub" data-total="B"></span></h2>
+        <p class="mock-desc">いま動いているコマだけを画面いっぱいに出す。今やっていることと経過を大きく、そのコマでやったことは下に矢印でつなぐ。ほかのコマは上の小さな丸だけ。</p>
+        <div class="mx-view" data-view="focus" data-key="B"></div>
     </section>
 
     <section class="panel today-panel">
-        <h2 class="panel__title">C. 直近3行だけ<span class="sub mock-sub" data-total="C"></span></h2>
-        <p class="mock-desc">A と同じ行だが、見えるのは直近の3行まで。それより前は「ほか N件」で開く。</p>
-        <div class="koma-grid mock-board" data-pattern="recent" data-key="C" data-cards="3"></div>
+        <h2 class="panel__title">C. 1日のタイムライン<span class="sub mock-sub" data-total="C"></span></h2>
+        <p class="mock-desc">コマをカードで分けず、1日を上から下へ流れる時間軸で見る。やったことは時刻つきのブロックで、長くやったものほど背が高い。コマの区切りは線で入る。入力は一番下の「いま」。</p>
+        <div class="mx-view" data-view="timeline" data-key="C"></div>
     </section>
 
     <section class="panel today-panel">
-        <h2 class="panel__title">D. 帯で見る<span class="sub mock-sub" data-total="D"></span></h2>
-        <p class="mock-desc">コマの時間を、やったことごとに色分けした帯で見せる。下のチップは色と対応し、押すと入力欄に写す。</p>
-        <div class="koma-grid mock-board" data-pattern="bar" data-key="D" data-cards="3"></div>
+        <h2 class="panel__title">D. チャットのように書く<span class="sub mock-sub" data-total="D"></span></h2>
+        <p class="mock-desc">今やっていることを、つぶやくように送っていく。1つの吹き出しが1つの作業で、コマを完了すると区切り線が入る。吹き出しを押すと入力欄に写す。</p>
+        <div class="mx-view" data-view="chat" data-key="D"></div>
     </section>
 
     <section class="panel today-panel">
-        <h2 class="panel__title">E. 入力欄1つだけ<span class="sub mock-sub" data-total="E"></span></h2>
-        <p class="mock-desc">いちばん koma-web に近い形。カードには「いま」の1行と入力欄だけ。前にやったことは入力欄の候補（入力し始めると出る）と「履歴」ボタンから選ぶ。</p>
-        <div class="koma-grid mock-board" data-pattern="input" data-key="E" data-cards="3"></div>
+        <h2 class="panel__title">E. 時計の円<span class="sub mock-sub" data-total="E"></span></h2>
+        <p class="mock-desc">80分を1周の円で見せる。やったことは色の弧で埋まっていき、真ん中に今やっていること。終わったコマは小さな円で横に並ぶ。</p>
+        <div class="mx-view" data-view="ring" data-key="E"></div>
     </section>
 </main>
 
