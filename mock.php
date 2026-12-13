@@ -79,7 +79,6 @@ $currentUser = get_koma_user();
             <button type="button" class="btn btn-start" data-ref="start">開始</button>
             <button type="button" class="btn btn-pause" data-ref="pause">停止</button>
             <button type="button" class="btn btn-complete" data-ref="complete">完了</button>
-            <button type="button" class="btn btn-secondary" data-ref="reopen">戻す</button>
         </div>
     </div>
 </template>

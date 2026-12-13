@@ -174,19 +174,17 @@
         proj.value = k.project;
         proj.addEventListener('change', function () { k.project = proj.value.trim(); save(); });
 
-        var bStart = ref(el, 'start'), bPause = ref(el, 'pause'), bDone = ref(el, 'complete'), bReopen = ref(el, 'reopen');
+        var bStart = ref(el, 'start'), bPause = ref(el, 'pause'), bDone = ref(el, 'complete');
         bStart.textContent = k.status === 'paused' ? '再開' : '開始';
         bStart.hidden = !(k.status === 'idle' || k.status === 'paused');
         bPause.hidden = k.status !== 'running';
         bDone.hidden = done;
         bDone.disabled = k.status === 'idle';
-        bReopen.hidden = !done;
         ref(el, 'remove').hidden = k.status !== 'idle' || k.segments.length > 0;
 
         bStart.addEventListener('click', function () { startRunning(k); save(); render(); });
         bPause.addEventListener('click', function () { stopRunning(k); k.status = 'paused'; save(); render(); });
         bDone.addEventListener('click', function () { stopRunning(k); k.status = 'completed'; save(); render(); });
-        bReopen.addEventListener('click', function () { k.status = 'paused'; delete openFolds[k.id]; save(); render(); });
         ref(el, 'remove').addEventListener('click', function () { state.komas.splice(ix, 1); save(); render(); });
 
         return el;
