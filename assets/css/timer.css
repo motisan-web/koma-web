@@ -1162,5 +1162,5 @@ button.ach:hover, button.ach:focus-visible { outline: 2px solid var(--highlight)
     height: calc(100dvh - 53px); /* ヘッダー52px + 罫線 */
     min-height: 480px;
     border: 0;
-    background: var(--bg-card);
+    background: var(--bg); /* ほかのタブと同じページの背景色（time-manage の埋め込みは背景が透明） */
 }
