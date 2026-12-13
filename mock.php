@@ -47,8 +47,9 @@ $currentUser = get_koma_user();
             </button>
         </div>
 
+        <button type="button" class="mock-fold" data-ref="fold" hidden></button>
         <ol class="mock-items" data-ref="items"></ol>
-        <input type="text" class="koma-card__name-input mock-next" data-ref="next" placeholder="内容を入れて Enter（続けて次を入れられる）">
+        <input type="text" class="koma-card__name-input mock-next" data-ref="next" placeholder="やることを入れて Enter で開始">
 
         <div class="project-field koma-card__project-field">
             <label class="project-field__prefix">#project/</label>

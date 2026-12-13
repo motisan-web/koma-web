@@ -1,22 +1,28 @@
 /**
  * モックタブ（#T-037）: 1コマに内容を複数入れられるコマカード。
  * 保存は localStorage だけ（本物のコマには触れない）。
- * 内容は「次の内容」欄に入れて Enter で足し、続けて次を入れられる。
- * チェックを付けると、そのときの経過から「その内容にかかった分数」を記録する（アンパッキングの見積もり用）。
+ *
+ * 行は「そのときやっていたこと」の記録（ToDo ではない）。
+ * - 入力欄に入れて Enter → その作業を始める（前の行は終わっていなくても次へ進む）。止まっていたらタイマーも動かす
+ * - 行の「↩」→ その文字を入力欄に写してフォーカス。そのまま Enter でもう一度始める／書き換えてから Enter もできる
+ * - 各行の分数 = その行を始めてから次の行を始めるまでの経過（停止中は数えない）
+ * - 完了したコマは畳む（いちばん長くやった行と件数だけ出す。押すと開く）
  */
 (function () {
     'use strict';
 
-    var KEY = 'koma-mock-v1';
+    var KEY = 'koma-mock-v2';  // v1（チェック式）とはデータの形が違うので別キー
     var KOMA_SEC = 80 * 60;
     var DEFAULT_CARDS = 6;
 
     var grid = document.getElementById('mock-grid');
     var tpl = document.getElementById('mock-card-tpl');
     var state = load();
+    var openFolds = {};  // 畳んだカードを開いているか（保存しない）
+    localStorage.removeItem('koma-mock-v1');
 
     function newKoma() {
-        return { id: Date.now() + Math.random(), items: [], project: '', status: 'idle', segments: [] };
+        return { id: String(Date.now() + Math.random()), items: [], project: '', status: 'idle', segments: [] };
     }
 
     function load() {
@@ -38,6 +44,15 @@
         }, 0) / 1000);
     }
 
+    // 行ごとの秒数（次の行の開始まで。最後の行は今の経過まで）
+    function itemSecs(k) {
+        var el = elapsedSec(k);
+        return k.items.map(function (it, i) {
+            var end = i + 1 < k.items.length ? k.items[i + 1].start : el;
+            return Math.max(0, end - it.start);
+        });
+    }
+
     // koma-web と同じ数え方: 完了で20分超〜80分未満は80分、それ以外は実分数
     function komaValue(k) {
         var min = elapsedSec(k) / 60;
@@ -53,14 +68,21 @@
         return (neg ? '-' : '') + h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
     }
 
+    function mins(sec) { return Math.floor(sec / 60) + '分'; }
+
     function stopRunning(k) {
         var last = k.segments[k.segments.length - 1];
         if (last && !last.e) last.e = Date.now();
     }
 
+    function startRunning(k) {
+        if (k.status !== 'running') k.segments.push({ s: Date.now() });
+        k.status = 'running';
+    }
+
     var LABEL = { idle: '未実行', running: '実行中', paused: '一時停止', completed: '完了' };
 
-    function render() {
+    function render(focusIx) {
         grid.innerHTML = '';
         state.komas.forEach(function (k, ix) { grid.appendChild(buildCard(k, ix)); });
         var add = document.createElement('button');
@@ -69,6 +91,10 @@
         add.addEventListener('click', function () { state.komas.push(newKoma()); save(); render(); });
         grid.appendChild(add);
         tick();
+        if (focusIx != null) {
+            var inp = grid.querySelector('.mock-card[data-ix="' + focusIx + '"] [data-ref="next"]');
+            if (inp) inp.focus();
+        }
     }
 
     function ref(el, name) { return el.querySelector('[data-ref="' + name + '"]'); }
@@ -84,84 +110,81 @@
         badge.textContent = LABEL[k.status];
         badge.classList.add(k.status);
 
-        // 内容の一覧
+        var next = ref(el, 'next');
         var list = ref(el, 'items');
-        var currentIx = k.items.findIndex(function (it) { return !it.done; });
-        var prevAt = 0;
+        var done = k.status === 'completed';
+        var folded = done && k.items.length > 0 && !openFolds[k.id];
+
+        // 完了したコマは畳む: いちばん長くやった行と件数だけ
+        var fold = ref(el, 'fold');
+        if (done && k.items.length > 0) {
+            fold.hidden = false;
+            var secs = itemSecs(k);
+            var top = secs.indexOf(Math.max.apply(null, secs));
+            fold.textContent = folded
+                ? '▸ ' + k.items[top].text + (k.items.length > 1 ? '　ほか' + (k.items.length - 1) + '件' : '')
+                : '▾ 畳む';
+            fold.addEventListener('click', function () { openFolds[k.id] = !openFolds[k.id]; render(); });
+        }
+        list.hidden = folded;
+        next.hidden = done;
+
+        var lastIx = k.items.length - 1;
         k.items.forEach(function (it, i) {
             var li = document.createElement('li');
-            li.className = 'mock-item' + (it.done ? ' is-done' : '') + (i === currentIx && k.status !== 'idle' && k.status !== 'completed' ? ' is-current' : '');
-            var cb = document.createElement('input');
-            cb.type = 'checkbox';
-            cb.checked = !!it.done;
-            cb.setAttribute('aria-label', '済みにする');
-            cb.addEventListener('change', function () {
-                it.done = cb.checked;
-                it.at = cb.checked ? elapsedSec(k) : null;
-                save(); render();
-            });
-            var txt = document.createElement('input');
-            txt.type = 'text';
+            li.className = 'mock-item' + (i === lastIx && k.status === 'running' ? ' is-current' : '');
+            li.dataset.i = i;
+            var txt = document.createElement('span');
             txt.className = 'mock-item__text';
-            txt.value = it.text;
-            txt.addEventListener('change', function () {
-                if (txt.value.trim() === '') { k.items.splice(i, 1); } else { it.text = txt.value.trim(); }
-                save(); render();
-            });
-            txt.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ref(el, 'next').focus(); }
-            });
+            txt.textContent = it.text;
             var lap = document.createElement('span');
             lap.className = 'mock-item__lap';
-            if (it.done && it.at != null) {
-                lap.textContent = Math.round((it.at - prevAt) / 60) + '分';
-                prevAt = it.at;
+            li.append(txt, lap);
+            if (!done) {
+                var copy = document.createElement('button');
+                copy.type = 'button';
+                copy.className = 'mock-item__copy';
+                copy.textContent = '↩';
+                copy.title = '入力欄に写す（Enter でもう一度始める）';
+                copy.setAttribute('aria-label', '「' + it.text + '」を入力欄に写す');
+                copy.addEventListener('click', function () {
+                    next.value = it.text;
+                    next.focus();
+                    next.setSelectionRange(next.value.length, next.value.length);
+                });
+                li.append(copy);
             }
-            var del = document.createElement('button');
-            del.type = 'button';
-            del.className = 'mock-item__del';
-            del.textContent = '×';
-            del.setAttribute('aria-label', 'この内容を消す');
-            del.addEventListener('click', function () { k.items.splice(i, 1); save(); render(); });
-            li.append(cb, txt, lap, del);
             list.appendChild(li);
         });
 
-        var next = ref(el, 'next');
+        // Enter でその作業を始める（止まっていたらタイマーも動かす）
         next.addEventListener('keydown', function (e) {
             if (e.key !== 'Enter' || e.isComposing) return;
             e.preventDefault();
             var v = next.value.trim();
             if (!v) return;
-            k.items.push({ text: v, done: false, at: null });
-            save(); render();
-            // 続けて次を入れられるよう、同じカードの入力欄に戻す
-            var again = grid.querySelector('.mock-card[data-ix="' + ix + '"] [data-ref="next"]');
-            if (again) again.focus();
+            startRunning(k);
+            k.items.push({ text: v, start: elapsedSec(k) });
+            save(); render(ix);
         });
 
         var proj = ref(el, 'project');
         proj.value = k.project;
         proj.addEventListener('change', function () { k.project = proj.value.trim(); save(); });
 
-        // ボタン
         var bStart = ref(el, 'start'), bPause = ref(el, 'pause'), bDone = ref(el, 'complete'), bReopen = ref(el, 'reopen');
         bStart.textContent = k.status === 'paused' ? '再開' : '開始';
         bStart.hidden = !(k.status === 'idle' || k.status === 'paused');
         bPause.hidden = k.status !== 'running';
-        bDone.hidden = k.status === 'completed';
+        bDone.hidden = done;
         bDone.disabled = k.status === 'idle';
-        bReopen.hidden = k.status !== 'completed';
+        bReopen.hidden = !done;
         ref(el, 'remove').hidden = k.status !== 'idle' || k.segments.length > 0;
 
-        bStart.addEventListener('click', function () {
-            k.segments.push({ s: Date.now() });
-            k.status = 'running';
-            save(); render();
-        });
+        bStart.addEventListener('click', function () { startRunning(k); save(); render(); });
         bPause.addEventListener('click', function () { stopRunning(k); k.status = 'paused'; save(); render(); });
         bDone.addEventListener('click', function () { stopRunning(k); k.status = 'completed'; save(); render(); });
-        bReopen.addEventListener('click', function () { k.status = 'paused'; save(); render(); });
+        bReopen.addEventListener('click', function () { k.status = 'paused'; delete openFolds[k.id]; save(); render(); });
         ref(el, 'remove').addEventListener('click', function () { state.komas.splice(ix, 1); save(); render(); });
 
         return el;
@@ -170,8 +193,8 @@
     function tick() {
         var total = 0;
         state.komas.forEach(function (k, ix) {
-            var el = grid.querySelector('.mock-card[data-ix="' + ix + '"]');
             total += komaValue(k);
+            var el = grid.querySelector('.mock-card[data-ix="' + ix + '"]');
             if (!el) return;
             var sec = elapsedSec(k);
             var pct = Math.floor(sec / KOMA_SEC * 100);
@@ -180,6 +203,10 @@
             ref(el, 'over').textContent = sec > KOMA_SEC ? '+' + Math.floor((sec - KOMA_SEC) / 60) + '分超過' : '';
             ref(el, 'elapsed').textContent = fmt(sec);
             ref(el, 'remaining').textContent = fmt(KOMA_SEC - sec);
+            var secs = itemSecs(k);
+            el.querySelectorAll('.mock-item').forEach(function (li) {
+                li.querySelector('.mock-item__lap').textContent = mins(secs[+li.dataset.i] || 0);
+            });
         });
         var d = new Date();
         document.getElementById('mock-title').textContent = (d.getMonth() + 1) + '/' + String(d.getDate()).padStart(2, '0') + '（' + total.toFixed(1) + 'コマ）';
@@ -189,6 +216,7 @@
         if (!confirm('モックの入力を全部消しますか？（本物のコマには影響しません）')) return;
         localStorage.removeItem(KEY);
         state = load();
+        openFolds = {};
         render();
     });
 
