@@ -33,35 +33,41 @@ $currentUser = get_koma_user();
 
     <!-- パターンごとに別のデータ（localStorage のキーが別） -->
     <section class="panel today-panel">
-        <h2 class="panel__title">A. カード・行を並べる<span class="sub mock-sub" data-total="A"></span></h2>
-        <p class="mock-desc">今の形。やったことが1行ずつ下へ増え、プログレスバーはやったことごとに色分けされる（行の点と同じ色）。行を押すと入力欄に写す。</p>
+        <h2 class="panel__title">A. カード・行を並べる（これで行く）<span class="sub mock-sub" data-total="A"></span></h2>
+        <p class="mock-desc">これで行く形。やったことが1行ずつ下へ増え、プログレスバーはやったことごとに色分けされる（行の点と同じ色）。行を押すと入力欄に写す。</p>
         <div class="koma-grid mock-board" data-pattern="list" data-key="A" data-cards="6"></div>
     </section>
 
-    <p class="mock-divider">ここから下は、カードをやめた別の作りの案（どれもデータは別）</p>
+    <p class="mock-divider">ここから下は、A をもとにした改善の案（どれもデータは別）</p>
 
     <section class="panel today-panel">
-        <h2 class="panel__title">B. 集中画面<span class="sub mock-sub" data-total="B"></span></h2>
-        <p class="mock-desc">いま動いているコマだけを画面いっぱいに出す。今やっていることと経過を大きく、そのコマでやったことは下に矢印でつなぐ。ほかのコマは上の小さな丸だけ。</p>
-        <div class="mx-view" data-view="focus" data-key="B"></div>
+        <h2 class="panel__title">B. 同じ内容は1行にまとめる<span class="sub mock-sub" data-total="B"></span></h2>
+        <p class="mock-desc">メール→設計→メールのように行き来しても、同じ内容は1行のまま。回数（×2）と合計の分数が出る。縦に伸びにくい。</p>
+        <div class="koma-grid mock-board" data-variant="group" data-key="B" data-cards="3"></div>
     </section>
 
     <section class="panel today-panel">
-        <h2 class="panel__title">C. 1日のタイムライン<span class="sub mock-sub" data-total="C"></span></h2>
-        <p class="mock-desc">コマをカードで分けず、1日を上から下へ流れる時間軸で見る。やったことは時刻つきのブロックで、長くやったものほど背が高い。コマの区切りは線で入る。入力は一番下の「いま」。</p>
-        <div class="mx-view" data-view="timeline" data-key="C"></div>
+        <h2 class="panel__title">C. 行をやめて帯に書く<span class="sub mock-sub" data-total="C"></span></h2>
+        <p class="mock-desc">やったことは、太くした色の帯の中に文字で入る。帯を押すと入力欄に写す。いくつやってもカードの背が変わらない。</p>
+        <div class="koma-grid mock-board" data-variant="bar" data-key="C" data-cards="3"></div>
     </section>
 
     <section class="panel today-panel">
-        <h2 class="panel__title">D. チャットのように書く<span class="sub mock-sub" data-total="D"></span></h2>
-        <p class="mock-desc">今やっていることを、つぶやくように送っていく。1つの吹き出しが1つの作業で、コマを完了すると区切り線が入る。吹き出しを押すと入力欄に写す。</p>
-        <div class="mx-view" data-view="chat" data-key="D"></div>
+        <h2 class="panel__title">D. 今やっていることを大きく<span class="sub mock-sub" data-total="D"></span></h2>
+        <p class="mock-desc">カードの上に今の作業を大きく出す。前にやったことは小さなチップで横に並び、押すと入力欄に写す。</p>
+        <div class="koma-grid mock-board" data-variant="now" data-key="D" data-cards="3"></div>
     </section>
 
     <section class="panel today-panel">
-        <h2 class="panel__title">E. 時計の円<span class="sub mock-sub" data-total="E"></span></h2>
-        <p class="mock-desc">80分を1周の円で見せる。やったことは色の弧で埋まっていき、真ん中に今やっていること。終わったコマは小さな円で横に並ぶ。</p>
-        <div class="mx-view" data-view="ring" data-key="E"></div>
+        <h2 class="panel__title">E. 完了したコマは上の棚へ<span class="sub mock-sub" data-total="E"></span></h2>
+        <p class="mock-desc">完了するとカードが消え、上に1行（主な内容・色の帯・時間）で残る。押すと中身が開く。入力欄の下には最近やったことが並び、押すとすぐ始まる。</p>
+        <div class="koma-grid mock-board" data-variant="shelf" data-key="E" data-cards="3"></div>
+    </section>
+
+    <section class="panel today-panel">
+        <h2 class="panel__title">F. ボタンを減らす<span class="sub mock-sub" data-total="F"></span></h2>
+        <p class="mock-desc">開始ボタンはなく、Enter で始まる。時間を押すと一時停止・再開。残りは「残り N分」だけ。プロジェクト欄は必要なときだけ開く。ボタンは「完了」だけ。</p>
+        <div class="koma-grid mock-board" data-variant="calm" data-key="F" data-cards="3"></div>
     </section>
 </main>
 
@@ -70,9 +76,6 @@ $currentUser = get_koma_user();
         <div class="koma-card__header">
             <span class="koma-card__slot" data-ref="slot"></span>
             <span class="koma-card__status-badge" data-ref="badge"></span>
-            <button type="button" class="koma-card__clear" data-ref="remove" title="このコマを消す" aria-label="このコマを消す">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-            </button>
         </div>
 
         <button type="button" class="mock-fold" data-ref="fold" hidden></button>
