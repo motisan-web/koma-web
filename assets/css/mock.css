@@ -78,55 +78,37 @@
 
 .mock-divider { margin: 28px 0 12px; font-size: 13px; font-weight: 700; color: var(--text-muted); text-align: center; }
 
-/* ---- B〜F: A の改善案 ---- */
-.mock-item__count { flex: none; font-size: 11px; font-weight: 700; color: var(--text-muted); background: var(--bg-input); border-radius: 8px; padding: 0 6px; }
-.koma-card__progress-labels[hidden], .koma-card__project-field[hidden], .mock-calm-proj[hidden] { display: none; }
+/* ---- B〜F: A のままボタンの位置とレイアウトだけ変える ---- */
+.mock-iconbtn { flex: none; width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; }
+.mock-iconbtn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.btn-start.mock-iconbtn svg path { fill: currentColor; }
 
-/* C: 帯に書く */
-.mock-pbar--tall { height: 30px; border-radius: 6px; }
-.mock-pbar--tall .mock-pbar__seg { position: relative; overflow: hidden; display: flex; align-items: center; }
-.mock-pbar__label { padding: 0 6px; font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
-.mock-pbar__seg.is-copyable { cursor: pointer; }
-.mock-pbar__seg.is-copyable:hover { filter: brightness(1.12); }
-.mock-pbar__seg.is-current { box-shadow: inset 0 -3px 0 rgba(255,255,255,.75); }
+/* B: ボタンを右上に */
+.mock-actions--head { margin-left: auto; gap: 6px; }
+.mock-l-top .koma-card__header { align-items: center; }
 
-/* D: 今を大きく＋チップ */
-.mock-now { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-soft); }
-.mock-now__label { font-size: 11px; color: var(--text-muted); }
-.mock-now__row { display: flex; align-items: center; gap: 8px; }
-.mock-now__row .mock-item__dot { width: 10px; height: 10px; }
-.mock-now__text { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; line-height: 1.3; }
-.mock-now__lap { flex: none; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.mock-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.mock-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; padding: 2px 8px; border-radius: 12px; }
-.mock-chip small { font-size: 11px; opacity: .8; }
-.mock-chip.is-copyable { cursor: pointer; }
-.mock-chip.is-copyable:hover { background: var(--bg-input); color: var(--text); }
+/* C: 時間を先頭に */
+.mock-time--big .koma-card__time-elapsed { font-size: 32px; }
+.mock-time--big .koma-card__time-remaining { font-size: 15px; }
 
-/* E: 棚と最近 */
-.mock-shelf { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; }
-.mock-shelf__row { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); }
-.mock-shelf__head { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; padding: 6px 10px; cursor: pointer; text-align: left; }
-.mock-shelf__head:hover { background: var(--bg-input); }
-.mock-shelf__check { color: var(--green); font-weight: 700; }
-.mock-shelf__slot { flex: none; font-size: 12px; color: var(--text-muted); }
-.mock-shelf__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mock-shelf__bar { flex: none; width: 120px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--bg-input); }
-.mock-shelf__time { flex: none; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.mock-shelf__items { padding: 0 10px 8px 28px; }
-.mock-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.mock-quick__label { font-size: 11px; color: var(--text-muted); }
-.mock-quick__chip { border: 1px dashed var(--border); background: transparent; color: var(--text); font: inherit; font-size: 12px; padding: 2px 8px; border-radius: 12px; cursor: pointer; }
-.mock-quick__chip:hover { border-style: solid; background: var(--bg-input); }
+/* D: 入力欄の横にボタン */
+.mock-inputrow { display: flex; gap: 6px; align-items: stretch; }
+.mock-inputrow[hidden] { display: none; }
+.mock-inputrow .mock-next { flex: 1; min-width: 0; }
+.mock-actions--inline { flex: none; gap: 6px; }
+.mock-actions--inline .btn { flex: none; padding-left: 12px; padding-right: 12px; }
 
-/* F: ボタンを減らす */
-.mock-v-calm .koma-card__time { display: block; }
-.mock-calm-time { width: 100%; display: flex; align-items: baseline; gap: 10px; border: 0; background: transparent; color: var(--text); font: inherit; padding: 4px 6px; border-radius: var(--radius-sm); cursor: pointer; text-align: left; }
-.mock-calm-time:not(:disabled):hover { background: var(--bg-input); }
-.mock-calm-time:disabled { cursor: default; }
-.mock-calm-time__left { font-size: 13px; color: var(--text-muted); }
-.mock-calm-time__hint { margin-left: auto; font-size: 11px; color: var(--text-muted); }
-.mock-calm-proj { align-self: flex-start; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; padding: 2px 4px; cursor: pointer; }
-.mock-calm-proj:hover { color: var(--text); text-decoration: underline; }
-.mock-calm-proj.has-value { color: var(--accent); }
-.mock-v-calm .btn-complete { flex: 1; }
+/* E: 入力欄を一番下に（時間の段にボタン） */
+.mock-l-bottom .koma-card__time { gap: 10px; }
+.mock-l-bottom .koma-card__time > div:nth-child(2) { margin-left: auto; }
+.mock-l-bottom .mock-next { margin-top: 2px; }
+
+/* F: 横長のカード（1列） */
+.mock-grid-wide { grid-template-columns: 1fr !important; }
+.mock-l-wide { display: grid; grid-template-columns: 240px 1fr; gap: 16px; align-items: start; }
+.mock-wide__side, .mock-wide__main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mock-wide__side { padding-right: 16px; border-right: 1px solid var(--border); }
+@media (max-width: 640px) {
+    .mock-l-wide { grid-template-columns: 1fr; }
+    .mock-wide__side { padding-right: 0; border-right: 0; }
+}
