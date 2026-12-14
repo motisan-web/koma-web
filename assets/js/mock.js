@@ -1,6 +1,6 @@
 /**
  * モックタブ（#T-037）: 1コマに内容を複数入れられるコマ画面の案。
- * 保存は localStorage だけ（本物のコマには触れない）。案ごとに別のデータ。
+ * 保存は localStorage だけ（本物のコマには触れない）。
  *
  * - やったことは「そのときやっていたこと」の記録（ToDo ではない）
  * - 入力欄に入れて Enter → その作業を始める（前のは終わっていなくても次へ進む）。止まっていたらタイマーも動かす
@@ -8,27 +8,19 @@
  * - 1つの作業の分数 = 始めてから次を始めるまでの経過（停止中は数えない）
  * - プログレスバーはやったことごとに色分け（同じ内容は同じ色）
  *
- * A がこれで行く形（カード・行を並べる）。B〜F は中身は A のまま、ボタンの位置とレイアウトだけを変えた案（data-layout）
- *   top    ボタンを右上に
- *   time   時間を先頭に
- *   inline 入力欄の横にボタン
- *   bottom 入力欄を一番下に
- *   wide   横長のカード
+ * 2026-12-14 にこの形（A）で確定。time-manage 側にコマ画面ができたらこのタブごと消す
  */
 (function () {
     'use strict';
 
     var KOMA_SEC = 80 * 60;
     var COPY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
-    var ICON = {
-        start: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>',
-        pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>',
-        complete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-11"/></svg>'
-    };
     var LABEL = { idle: '未実行', running: '実行中', paused: '一時停止', completed: '完了' };
     var COLORS = ['#5fae4a', '#e0864f', '#5b9bd5', '#b07cc6', '#d4a72c', '#4fb3a9'];
 
+    // 試した案の古いデータを消す（A は koma-mock-v2-A）
     localStorage.removeItem('koma-mock-v1');
+    ['B', 'C', 'D', 'E', 'F'].forEach(function (x) { ['v2', 'v3', 'v4', 'v5'].forEach(function (v) { localStorage.removeItem('koma-mock-' + v + '-' + x); }); });
 
     // ---- 共通の計算 ----
     function elapsedSec(k) {
@@ -92,28 +84,20 @@
     }
 
     // =========================================================
-    // カードの盤（A と、レイアウト違いの B〜F）
+    // カードの盤
     // =========================================================
     var tpl = document.getElementById('mock-card-tpl');
 
     function Board(grid) {
         this.grid = grid;
         this.keyName = grid.dataset.key;
-        this.layout = grid.dataset.layout || '';
         this.cards = +grid.dataset.cards || 6;
         this.open = {};
-        if (this.layout) {
-            // v1.20.0 の B〜F（改善案）とは別キー。古いキーは消す
-            this.key = 'koma-mock-v5-' + this.keyName;
-            localStorage.removeItem('koma-mock-v4-' + this.keyName);
-            grid.classList.add('mock-grid-' + this.layout);
-        } else {
-            this.key = 'koma-mock-v2-' + this.keyName;
-            // 前の版（koma-mock-v2）のデータを引き継ぐ
-            if (!localStorage.getItem(this.key) && localStorage.getItem('koma-mock-v2')) {
-                localStorage.setItem(this.key, localStorage.getItem('koma-mock-v2'));
-                localStorage.removeItem('koma-mock-v2');
-            }
+        this.key = 'koma-mock-v2-' + this.keyName;
+        // 前の版（koma-mock-v2）のデータを引き継ぐ
+        if (!localStorage.getItem(this.key) && localStorage.getItem('koma-mock-v2')) {
+            localStorage.setItem(this.key, localStorage.getItem('koma-mock-v2'));
+            localStorage.removeItem('koma-mock-v2');
         }
         this.state = loadKomas(this.key, this.cards);
         this.render();
@@ -236,60 +220,7 @@
         bPause.addEventListener('click', function () { stop(k); k.status = 'paused'; self.save(); self.render(); });
         bDone.addEventListener('click', function () { stop(k); k.status = 'completed'; self.save(); self.render(); });
 
-        if (this.layout) this.arrange(card, done);
         return card;
-    };
-
-    // B〜F: 中身はそのままで、並び順とボタンの置き場所だけを変える
-    Board.prototype.arrange = function (card, done) {
-        var L = this.layout;
-        var header = card.querySelector('.koma-card__header');
-        var fold = ref(card, 'fold'), area = ref(card, 'area'), next = ref(card, 'next');
-        var project = card.querySelector('.koma-card__project-field');
-        var progress = card.querySelector('.koma-card__progress-wrap');
-        var time = card.querySelector('.koma-card__time');
-        var actions = card.querySelector('.koma-card__actions');
-        var btns = [ref(card, 'start'), ref(card, 'pause'), ref(card, 'complete')];
-        card.classList.add('mock-l-' + L);
-
-        // ボタンをアイコンにする（文字は title と読み上げに残す）
-        function iconize() {
-            btns.forEach(function (b) {
-                var name = b.dataset.ref, label = b.textContent;
-                b.title = label;
-                b.setAttribute('aria-label', label);
-                b.innerHTML = ICON[name];
-                b.classList.add('mock-iconbtn');
-            });
-        }
-        function order(list) { list.forEach(function (n) { card.appendChild(n); }); }
-
-        if (L === 'top') {
-            iconize();
-            actions.classList.add('mock-actions--head');
-            header.appendChild(actions);
-            order([fold, area, next, project, progress, time]);
-        } else if (L === 'time') {
-            time.classList.add('mock-time--big');
-            order([header, time, progress, fold, area, next, project, actions]);
-        } else if (L === 'inline') {
-            var row = el('div', 'mock-inputrow');
-            row.append(next, actions);
-            actions.classList.add('mock-actions--inline');
-            next.placeholder = 'やることを入れて Enter';
-            order([header, fold, area, row, project, progress, time]);
-            if (done) row.hidden = true;
-        } else if (L === 'bottom') {
-            actions.classList.add('mock-actions--inline');
-            time.appendChild(actions);
-            order([header, time, progress, fold, area, project, next]);
-        } else if (L === 'wide') {
-            var side = el('div', 'mock-wide__side');
-            var main = el('div', 'mock-wide__main');
-            side.append(header, time, progress, actions);
-            main.append(fold, area, next, project);
-            card.append(side, main);
-        }
     };
 
     // 毎秒: 時間・分数・バーの幅だけ書き換える（入力中のフォーカスを壊さないよう作り直さない）
@@ -323,7 +254,7 @@
     var all = [];
     document.querySelectorAll('.mock-board').forEach(function (g) { all.push(new Board(g)); });
     document.getElementById('mock-reset').addEventListener('click', function () {
-        if (!confirm('モックの入力を全部消しますか？（A〜F すべて。本物のコマには影響しません）')) return;
+        if (!confirm('モックの入力を全部消しますか？（本物のコマには影響しません）')) return;
         all.forEach(function (b) { b.reset(); });
     });
     setInterval(function () { all.forEach(function (b) { b.tick(); }); }, 1000);
