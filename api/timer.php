@@ -209,6 +209,24 @@ if ($action === 'open_achievements') {
     api_ok(['items' => $items]);
 }
 
+// --- Tier の項目を今日の空きコマに入れる（#T-042）。開始はしない ---
+
+if ($action === 'put_input') {
+    $src = [
+        'name'       => mb_substr(trim((string)($req['name'] ?? '')), 0, 200),
+        'project_id' => koma_project_normalize($req['project_id'] ?? ''),
+    ];
+    if ($src['name'] === '') api_error('name is required');
+    $today = today_str();
+    koma_carry_over($today);  // 引き継ぎ（#T-033）を先に済ませて、その後ろの空きに入れる
+    $session = load_session($today);
+    $koma = koma_put_input($session, $src);
+    if ($koma === null) api_error('空いているコマがありません', 409);
+    if (!save_session($session)) api_error('保存に失敗しました', 500);
+    if ($src['project_id'] !== '') push_project_history($src['project_id']);
+    api_ok(['koma' => $koma, 'date' => $today]);
+}
+
 // --- get_state ---
 
 if ($action === 'get_state') {

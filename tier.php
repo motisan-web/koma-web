@@ -24,7 +24,7 @@ $fmt         = fn(string $d) => substr($d, 5, 2) . '-' . substr($d, 8, 2);
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tier — コマタイマー</title>
     <link rel="stylesheet" href="/assets/css/timer.css?v=<?= filemtime(__DIR__ . '/assets/css/timer.css') ?>">
-    <link rel="stylesheet" href="/assets/css/tier.css">
+    <link rel="stylesheet" href="/assets/css/tier.css?v=<?= filemtime(__DIR__ . '/assets/css/tier.css') ?>">
 </head>
 <body>
 <?php include __DIR__ . '/includes/header.php'; ?>
@@ -51,7 +51,7 @@ $fmt         = fn(string $d) => substr($d, 5, 2) . '-' . substr($d, 8, 2);
 
     <ul class="tier-tasks" id="tier-list"></ul>
 
-    <div class="tier-more" id="spare-wrap"><button type="button" id="spare-toggle" aria-expanded="false">余力があれば</button></div>
+    <div class="tier-more" id="spare-wrap" hidden><button type="button" id="spare-toggle" aria-expanded="false">余力があれば</button></div>
     <ul class="tier-tasks" id="spare-list" hidden></ul>
 
     <div class="tier-btns tier-btns--ring" id="ring"></div>
@@ -61,30 +61,7 @@ $fmt         = fn(string $d) => substr($d, 5, 2) . '-' . substr($d, 8, 2);
 <?php endif; ?>
 </main>
 
-<dialog id="memo-dialog" class="tier-dialog">
-    <form method="dialog">
-        <h2 id="memo-title"></h2>
-        <textarea id="memo-text" aria-label="メモ" maxlength="<?= TIER_MEMO_MAX ?>"></textarea>
-        <div class="tier-dialog__row">
-            <button value="cancel">閉じる</button>
-            <button class="is-primary" value="save">保存</button>
-        </div>
-    </form>
-</dialog>
-
-<dialog id="confirm-dialog" class="tier-dialog tier-confirm" aria-labelledby="confirm-title">
-    <form method="dialog">
-        <div class="tier-confirm__icon" id="confirm-icon"></div>
-        <h2 id="confirm-title"></h2>
-        <p id="confirm-text"></p>
-        <div class="tier-dialog__row">
-            <button value="cancel" autofocus>やめる</button>
-            <button class="is-danger" value="ok">取り消す</button>
-        </div>
-    </form>
-</dialog>
-
-<canvas id="fx-canvas" class="tier-fx"></canvas>
+<?php include __DIR__ . '/includes/tier_dialogs.php'; ?>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>
 <?php if ($md['ok']): ?>
@@ -98,9 +75,10 @@ window.TIER = <?= json_encode([
     'usageDays' => TIER_USAGE_DAYS,
     'limit' => TIER_LIMIT,
     'ringMax' => TIER_RING_MAX,
+    'spareOpen' => tier_spare_open(),
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 </script>
-<script src="/assets/js/tier.js"></script>
+<script src="/assets/js/tier.js?v=<?= filemtime(__DIR__ . '/assets/js/tier.js') ?>"></script>
 <?php endif; ?>
 </body>
 </html>

@@ -125,3 +125,15 @@
 @media (prefers-reduced-motion: reduce) {
     .tier-big span, .tier-stamp, .tier-milestone, .tier-milestone div, .tier-plus { animation-duration: .01s; }
 }
+
+/* --- 休日の見出し・日付の修正・トースト（#T-041 / #T-042 / #T-044） --- */
+.tier-group { font-size: 13px; font-weight: 700; color: var(--text-muted); margin: 18px 0 6px; }
+.tier-fix__note { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+.tier-fix { max-height: 55vh; overflow-y: auto; }
+.tier-fix__row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.tier-fix__row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tier-fix__row input { flex: none; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text); color-scheme: light dark; }
+[data-theme="dark"] .tier-fix__row input { color-scheme: dark; }
+[data-theme="light"] .tier-fix__row input { color-scheme: light; }
+.tier-toast { position: fixed; z-index: 198; left: 50%; bottom: 24px; transform: translate(-50%, 8px); padding: 8px 18px; border-radius: 999px; background: var(--bg-card); color: var(--text); border: 1px solid var(--accent); box-shadow: var(--shadow); font-size: 13px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+.tier-toast.is-on { opacity: 1; transform: translate(-50%, 0); }

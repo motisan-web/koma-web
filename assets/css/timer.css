@@ -1137,6 +1137,14 @@ button.ach:hover, button.ach:focus-visible { outline: 2px solid var(--highlight)
 .stage-day.is-miss b { color: var(--red); }
 
 /* ---- スマホのヘッダー: ロゴ以外は三点リーダーのメニュー（#I-022）。PC 幅には効かせない ---- */
+/* タブが多い（休日タブが出る日など）ので、狭めの横幅では詰めて折り返さない */
+.site-header__nav-link { white-space: nowrap; }
+@media (min-width: 768px) and (max-width: 1023px) {
+    .site-header__inner { gap: 8px; padding: 0 10px; }
+    .site-header__nav { gap: 0; }
+    .site-header__nav-link { padding: 4px 5px; font-size: 12px; }
+    .site-header__user { display: none; }
+}
 .site-header__more { display: none; }
 .header-menu { margin: auto; width: min(320px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); color: var(--text); }
 .header-menu::backdrop { background: rgba(0, 0, 0, .5); }

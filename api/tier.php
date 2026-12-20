@@ -10,7 +10,11 @@
  *   usage   { pct }       Claude 使用量（0〜100）を記録に足す
  *   ring_add              リングフィットを今の時刻で記録（週2回まで）
  *   ring_remove { index } リングフィットの記録を消す（あとの記録は繰り上がる）
- * 応答は { ok, state }。
+ *   set_date { id, date }  完了日を直す・付け忘れを足す（date が null なら取り消す。#T-041）
+ *   ring_set { dates }     リングフィットの記録を日付の一覧に置き換える
+ *   refresh                何も変えずに状態を返す
+ * mode: 'holiday' を付けると休日.md の項目が対象（week は不要。check / uncheck / memo / set_date / refresh だけ）。
+ * 応答は { ok, state, spareOpen }。
  */
 
 require_once __DIR__ . '/../includes/data.php';
@@ -33,12 +37,20 @@ $body = json_decode(file_get_contents('php://input'), true);
 if (!is_array($body)) tier_api_error('invalid json');
 $action = is_string($body['action'] ?? null) ? $body['action'] : '';
 
-$md = tier_read_md();
-if (!$md['ok']) tier_api_error($md['error'], 500);
-if (($body['week'] ?? null) !== $md['start']) tier_api_error('週が変わりました。ページを読み込み直してください', 409);
-
-$state = tier_state_load($md['start']);
-$ids   = array_column($md['items'], null, 'id');
+$holiday = ($body['mode'] ?? '') === 'holiday';
+if ($holiday) {
+    if (!in_array($action, ['check', 'uncheck', 'memo', 'set_date', 'refresh'], true)) tier_api_error('unknown action');
+    $md = tier_read_holiday();
+    if (!$md['ok']) tier_api_error($md['error'], 500);
+    $state = tier_holiday_load();
+    $ids   = array_column(array_filter($md['items'], fn($it) => $it['id'] !== ''), null, 'id');
+} else {
+    $md = tier_read_md();
+    if (!$md['ok']) tier_api_error($md['error'], 500);
+    if (($body['week'] ?? null) !== $md['start']) tier_api_error('週が変わりました。ページを読み込み直してください', 409);
+    $state = tier_state_load($md['start']);
+    $ids   = array_column($md['items'], null, 'id');
+}
 
 function tier_need_item(array $ids, $id): array {
     if (!is_string($id) || !isset($ids[$id])) tier_api_error('unknown id');
@@ -84,9 +96,37 @@ switch ($action) {
         array_splice($state['ring'], $i, 1);
         break;
     }
+    case 'set_date': {
+        $item = tier_need_item($ids, $body['id'] ?? null);
+        if ($item['done']) tier_api_error('md で完了にした項目は直せません');
+        if (($body['date'] ?? null) === null) {
+            unset($state['checks'][$item['id']]);
+            break;
+        }
+        $iso = tier_redate($body['date'], $state['checks'][$item['id']]['done_at'] ?? null);
+        if ($iso === null) tier_api_error('今日までの日付を指定してください');
+        $state['checks'][$item['id']] = ['done_at' => $iso];
+        break;
+    }
+    case 'ring_set': {
+        $dates = $body['dates'] ?? null;
+        if (!is_array($dates) || count($dates) > TIER_RING_MAX) tier_api_error('invalid dates');
+        $ring = [];
+        foreach (array_values($dates) as $i => $d) {
+            if ($d === null) continue;
+            $iso = tier_redate($d, $state['ring'][$i]['t'] ?? null);
+            if ($iso === null) tier_api_error('今日までの日付を指定してください');
+            $ring[] = ['t' => $iso];
+        }
+        usort($ring, fn($a, $b) => strtotime($a['t']) <=> strtotime($b['t']));
+        $state['ring'] = $ring;
+        break;
+    }
+    case 'refresh':
+        break;
     default:
         tier_api_error('unknown action');
 }
 
-if (!tier_state_save($state)) tier_api_error('保存に失敗しました', 500);
-echo json_encode(['ok' => true, 'state' => tier_state_export($state)], JSON_UNESCAPED_UNICODE);
+if ($action !== 'refresh' && !($holiday ? tier_holiday_save($state) : tier_state_save($state))) tier_api_error('保存に失敗しました', 500);
+echo json_encode(['ok' => true, 'state' => tier_state_export($state), 'spareOpen' => tier_spare_open()], JSON_UNESCAPED_UNICODE);

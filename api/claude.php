@@ -279,6 +279,22 @@ switch ($action) {
         ]);
     }
 
+    case 'holiday': {
+        // 休日タブの状態（週レビューで休日.md へ反映するための読み取り。#T-044）
+        $md = tier_read_holiday();
+        if (!$md['ok']) claude_error($md['error'], 500);
+        $state = tier_holiday_load();
+        claude_ok(['items' => array_map(fn($it) => [
+            'id'      => $it['id'],
+            'title'   => $it['title'],
+            'group'   => $it['group'],
+            'md_done' => $it['done'],
+            'done'    => tier_item_done($it, $state),
+            'done_at' => $state['checks'][$it['id']]['done_at'] ?? null,
+            'memo'    => $state['memos'][$it['id']] ?? null,
+        ], $md['items'])]);
+    }
+
     case 'stats': {
         [$from, $to, $dayCount] = claude_range($_GET['from'] ?? null, $_GET['to'] ?? null, claude_add_days($today, -29), $today);
         $projFilter = null;

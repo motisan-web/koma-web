@@ -4,6 +4,8 @@
 - なし
 
 ## 次にやること
+- v1.22.0（余力の出し分け・`,` の日付修正・Ctrl+クリック・休日タブ）は push 前。push 後に本番で確認する（休日.md が vault-mirror にあるか、Claude API の `holiday`）
+- `koma-web` スキルに Claude API の `holiday` を足す（週レビューで休日.md へ反映するため）
 - トップの見た目は今後さらに作り込む予定（ユーザーの指摘待ち）。モックは `mock/index.html`（工房・航海スキン、最初の4案は `mock/v1.html`）、ステージ表示は `mock/stage.html`。ステージの描画は `assets/js/stage.js`、見た目の確認は `stage_debug.php`
 - ステージ表示のキャラクターは仮画像（`assets/img/stage-char.svg`）。本番の見た目はこれから差し替える。本番で実機確認していない（ダーク・ライト、モバイル幅、稼働日数1〜7日）
 - 決定済みの前提: 今日の終わりは0時（日またぎのずれは考慮しない）、週は日曜始まり。コマ数の規則と実績の判定は `specs/dev-notes.md` を参照

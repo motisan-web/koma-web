@@ -17,6 +17,14 @@ $navItems = [
 if (function_exists('auth_is_local') && auth_is_local()) {
     $navItems = array_slice($navItems, 0, 3, true) + ['board' => ['label' => 'ボード', 'href' => '/board.php']] + array_slice($navItems, 2, null, true);
 }
+// 休日タブは、今日が休み（日付の例外 → 曜日の既定）の日と、そのページを開いているときだけ出す（#T-044）
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/koma_stats.php';
+$holidayToday = koma_day_is_off((new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d'), koma_week_off_days(load_config()['week_off_days'] ?? null), koma_calendar_load());
+if ($holidayToday || $currentPage === 'holiday') {
+    $at = array_search('tier', array_keys($navItems), true) + 1;
+    $navItems = array_slice($navItems, 0, $at, true) + ['holiday' => ['label' => '休日', 'href' => '/holiday.php']] + array_slice($navItems, $at, null, true);
+}
 ?>
 <header class="site-header">
     <div class="site-header__inner">
@@ -95,7 +103,7 @@ if (function_exists('auth_is_local') && auth_is_local()) {
 })();
 <?php
 // ← → で移動するページ（#T-023 / #T-024 / #T-036 / #T-037）: ヘッダーのタブの並び順で タイマー・モック・Tier・ボード（ローカルだけ）・時間管理。端まで行ったら反対側の端へ回る
-$arrowPages = array_values(array_filter(array_keys($navItems), fn($p) => in_array($p, ['index', 'mock', 'tier', 'board', 'timemanage'], true)));
+$arrowPages = array_values(array_filter(array_keys($navItems), fn($p) => in_array($p, ['index', 'mock', 'tier', 'holiday', 'board', 'timemanage'], true)));
 if (in_array($currentPage, $arrowPages, true)):
     $arrowHrefs = array_map(fn($p) => $navItems[$p]['href'], $arrowPages);
     $arrowIx    = array_search($currentPage, $arrowPages, true);

@@ -6,6 +6,8 @@
 (function () {
     const T = window.TIER;
     if (!T) return;
+    const HOLIDAY = T.mode === 'holiday';
+    let spareOpen = !!T.spareOpen;
     const SPARE = /^【余力があれば】/;
     const IMG = ['img1', 'img2', 'img3'];
     const WORDS = ['すごい！', 'その調子！', 'ナイス！', 'えらい！', 'いいね！', 'さすが！', 'やったね！', '天才！', 'グッジョブ！', 'かんぺき！'];
@@ -45,9 +47,9 @@
         const res = await fetch('/api/tier.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(Object.assign({ action, week: T.start }, params || {})),
+            body: JSON.stringify(Object.assign({ action, week: T.start, mode: T.mode }, params || {})),
         }).then(r => r.json()).catch(() => ({ ok: false, error: '通信に失敗しました' }));
-        if (res.ok) state = normalize(res.state);
+        if (res.ok) { state = normalize(res.state); spareOpen = !!res.spareOpen; }
         else showError(res.error || '保存に失敗しました');
         return res.ok;
     }
@@ -67,17 +69,18 @@
         const li = el('li', entering[it.id] ? 'is-entering' : '');
         const cb = el('input');
         cb.type = 'checkbox';
+        cb.disabled = !it.id;   // 休日.md の id がない行はチェックできない
         cb.setAttribute('aria-label', it.title + ' を完了にする');
         cb.onchange = async () => {
             cb.disabled = true;
             // 余力の項目は進捗に数えないので、+●% と節目は出さない
             const before = progress();
-            const after = it.spare ? before.pct : (before.total ? Math.round((before.done + 1) / before.total * 100) : 0);
+            const after = HOLIDAY || it.spare ? before.pct : (before.total ? Math.round((before.done + 1) / before.total * 100) : 0);
             celebrate(cb, after - before.pct, after, before.pct);
             const saved = api('check', { id: it.id });
             setTimeout(() => li.classList.add('is-leaving'), 230);
             await Promise.all([saved, new Promise(r => setTimeout(r, 450))]);
-            const next = tierItems()[T.limit - 1];
+            const next = HOLIDAY ? null : tierItems()[T.limit - 1];
             if (next) entering[next.id] = true;
             render(true);
         };
@@ -111,10 +114,90 @@
             $('memo-text').value = memo || '';
             $('memo-dialog').showModal();
         };
-        li.appendChild(m);
+        if (it.id) li.appendChild(m);
         if (info) li.appendChild(info);
+        // Ctrl（⌘）+クリックで、今日の空いているコマに入れる（#T-042）。チェックやボタンの動きは止める
+        li.title = 'Ctrl+クリックでコマに反映';
+        li.addEventListener('click', e => {
+            if (!e.ctrlKey && !e.metaKey) return;
+            e.preventDefault();
+            e.stopPropagation();
+            putKoma(it);
+        }, true);
         return li;
     }
+
+    let toastTimer = null;
+    function toast(msg) {
+        const n = $('tier-toast');
+        n.textContent = msg;
+        n.classList.add('is-on');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => n.classList.remove('is-on'), 2500);
+    }
+    let putting = false;
+    async function putKoma(it) {
+        if (putting) return;
+        putting = true;
+        const res = await fetch('/api/timer.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'put_input', name: it.title.replace(SPARE, ''), project_id: it.project || '' }),
+        }).then(r => r.json()).catch(() => ({ ok: false, error: '通信に失敗しました' }));
+        putting = false;
+        toast(res.ok ? res.koma.id + '番のコマに入れました' : (res.error || 'コマに入れられませんでした'));
+    }
+
+    // ===== 日付の修正（#T-041。「,」キー） =====
+    const ymd = iso => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(iso ? new Date(iso) : new Date());
+    function openFix() {
+        const box = $('fix-rows');
+        box.textContent = '';
+        const add = (label, value, data) => {
+            const row = el('label', 'tier-fix__row');
+            row.appendChild(el('span', '', label));
+            const input = el('input');
+            input.type = 'date';
+            input.max = ymd();
+            input.value = value;
+            input.dataset.before = value;
+            Object.assign(input.dataset, data);
+            row.appendChild(input);
+            box.appendChild(row);
+        };
+        // md で [x] のものは md が正なので出さない。隠れている余力の項目も、記録がなければ出さない
+        T.items.filter(it => it.id && !it.done && (!it.spare || it.image || spareOpen || state.checks[it.id]))
+            .forEach(it => add(it.title.replace(SPARE, ''), state.checks[it.id] ? ymd(state.checks[it.id].done_at) : '', { id: it.id }));
+        if (!HOLIDAY) {
+            for (let i = 0; i < T.ringMax; i++) add('リングフィット ' + (i + 1) + '回目', state.ring[i] ? ymd(state.ring[i].t) : '', { ring: i });
+        }
+        const d = $('fix-dialog');
+        d.returnValue = '';
+        d.showModal();
+    }
+    $('fix-dialog').addEventListener('close', async () => {
+        if ($('fix-dialog').returnValue !== 'save') return;
+        const inputs = Array.from($('fix-rows').querySelectorAll('input'));
+        const changed = inputs.filter(i => i.value !== i.dataset.before);
+        let ok = true;
+        for (const i of changed.filter(i => i.dataset.id)) {
+            ok = await api('set_date', { id: i.dataset.id, date: i.value || null });
+            if (!ok) break;
+        }
+        if (ok && changed.some(i => i.dataset.ring !== undefined)) {
+            ok = await api('ring_set', { dates: inputs.filter(i => i.dataset.ring !== undefined).map(i => i.value || null) });
+        }
+        render();
+        if (ok && changed.length) toast('保存しました');
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key !== ',' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat) return;
+        const t = e.target;
+        if (t && (/^(input|textarea|select)$/i.test(t.tagName) && t.type !== 'checkbox' || t.isContentEditable)) return;
+        if (document.querySelector('dialog[open]')) return;
+        e.preventDefault();
+        openFix();
+    });
 
     function renderProg(animate) {
         const p = progress();
@@ -230,7 +313,26 @@
         svg.innerHTML = '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>';
     }
 
+    // 休日は見出し（Tier1〜3）ごとに、未完了を全部出す
+    function renderHoliday() {
+        const box = $('holiday-list');
+        box.textContent = '';
+        const open = T.items.filter(it => !isDone(it));
+        if (!open.length) {
+            const ul = el('ul', 'tier-tasks');
+            ul.appendChild(el('li', 'tier-tasks__empty', '休日のやりたい事はぜんぶ完了！'));
+            box.appendChild(ul);
+        }
+        Array.from(new Set(open.map(it => it.group))).forEach(group => {
+            if (group) box.appendChild(el('h2', 'tier-group', group));
+            const ul = el('ul', 'tier-tasks');
+            open.filter(it => it.group === group).forEach(it => ul.appendChild(row(it)));
+            box.appendChild(ul);
+        });
+    }
+
     function render(animate) {
+        if (HOLIDAY) { renderHoliday(); return; }
         renderProg(animate);
         const t = $('tier-list');
         t.textContent = '';
@@ -240,26 +342,33 @@
         const s = $('spare-list');
         s.textContent = '';
         const sp = spareItems();
-        $('spare-wrap').hidden = !sp.length;
-        if (!sp.length) s.hidden = true;
-        sp.forEach(it => s.appendChild(row(it)));
+        // 今日の目標に届くまでは、余力の項目をまるごと隠す（#T-040）
+        const showSpare = spareOpen && sp.length > 0;
+        $('spare-wrap').hidden = !showSpare;
+        if (!showSpare) {
+            s.hidden = true;
+            $('spare-toggle').setAttribute('aria-expanded', 'false');
+        }
+        if (showSpare) sp.forEach(it => s.appendChild(row(it)));
         entering = {};
         renderUsage();
         renderRing();
         renderImage();
     }
 
-    $('spare-toggle').onclick = function () {
-        const open = $('spare-list').hidden;
-        $('spare-list').hidden = !open;
-        this.setAttribute('aria-expanded', String(open));
-    };
-    $('usage-input').onchange = async function () {
-        const v = parseInt(this.value, 10);
-        if (isNaN(v)) { renderUsage(); return; }
-        await api('usage', { pct: Math.max(0, Math.min(100, v)) });
-        renderUsage();
-    };
+    if (!HOLIDAY) {
+        $('spare-toggle').onclick = function () {
+            const open = $('spare-list').hidden;
+            $('spare-list').hidden = !open;
+            this.setAttribute('aria-expanded', String(open));
+        };
+        $('usage-input').onchange = async function () {
+            const v = parseInt(this.value, 10);
+            if (isNaN(v)) { renderUsage(); return; }
+            await api('usage', { pct: Math.max(0, Math.min(100, v)) });
+            renderUsage();
+        };
+    }
     $('memo-dialog').addEventListener('close', async () => {
         const it = editing;
         editing = null;
@@ -368,4 +477,11 @@
     }
 
     render();
+
+    // 別のタブでコマを終えて戻ってきたら、余力の表示を確かめ直す
+    document.addEventListener('visibilitychange', async () => {
+        if (document.hidden || HOLIDAY || document.querySelector('dialog[open]')) return;
+        const before = spareOpen;
+        if (await api('refresh') && spareOpen !== before) render();
+    });
 })();

@@ -7,9 +7,11 @@
 
 require_once __DIR__ . '/data.php';
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/koma_stats.php';
 
 define('TIER_DATA_DIR', __DIR__ . '/../data/tier');
 define('TIER_MD_FILE', '00-index/作業日.md');
+define('TIER_HOLIDAY_MD_FILE', '00-index/休日.md');
 define('TIER_BLOCK_START', '<!-- time-manage:container-progress:start -->');
 define('TIER_BLOCK_END', '<!-- time-manage:container-progress:end -->');
 define('TIER_LIMIT', 6);                         // 一覧に出す未完了の数
@@ -28,6 +30,89 @@ function tier_vault_dir(): string {
     $dir = load_config()['tier_vault_dir'] ?? '../../vault-mirror';
     if (!is_string($dir) || $dir === '') $dir = '../../vault-mirror';
     return rtrim(__DIR__ . '/../' . $dir, '/\\');
+}
+
+/** 項目の行のすぐ下に続く「タブ1段 + - info: / - project:」の行を項目に足す。その形でなければ false */
+function tier_read_sub(string $line, array &$item): bool {
+    if (!preg_match('/^\t- (info|project):(.*)$/u', $line, $m)) return false;
+    $text = trim($m[2]);
+    if ($text !== '') {
+        if ($m[1] === 'info') $item['info'][] = $text;
+        else $item['project'] = koma_project_normalize($text);
+    }
+    return true;
+}
+
+/**
+ * 休日.md を読む。「### 見出し」の下の「- [ ] id:xxxx-題名」の行が項目。
+ * id のない行も出す（id は空。チェックはできない）。
+ */
+function tier_read_holiday(): array {
+    $path = tier_vault_dir() . '/' . TIER_HOLIDAY_MD_FILE;
+    $text = is_file($path) ? file_get_contents($path) : false;
+    if ($text === false) return ['ok' => false, 'error' => '休日.md が見つかりません'];
+
+    $items = [];
+    $group = '';
+    $last  = null;
+    foreach (preg_split('/\r\n|\r|\n/', $text) as $line) {
+        if ($last !== null && tier_read_sub($line, $items[$last])) continue;
+        $last = null;
+        if (preg_match('/^###\s+(.+)$/u', $line, $m)) {
+            $group = trim($m[1]);
+        } elseif (preg_match('/^- \[([ xX])\]\s+(?:id:([0-9A-Za-z]{4})-)?(.+)$/u', $line, $m)) {
+            $items[] = [
+                'id'      => $m[2],
+                'title'   => trim(preg_replace('/\s*✅\s*\d{4}-\d{2}-\d{2}\s*$/u', '', $m[3])),
+                'done'    => $m[1] !== ' ',
+                'group'   => $group,
+                'spare'   => false,
+                'image'   => false,
+                'info'    => [],
+                'project' => '',
+            ];
+            $last = count($items) - 1;
+        }
+    }
+    return ['ok' => true, 'items' => $items];
+}
+
+/** 休日の状態（週をまたいで持つ。data/tier/holiday.json） */
+function tier_holiday_load(): array {
+    $data = json_read(TIER_DATA_DIR . '/holiday.json');
+    return [
+        'checks' => is_array($data['checks'] ?? null) ? $data['checks'] : [],
+        'memos'  => is_array($data['memos'] ?? null) ? $data['memos'] : [],
+    ];
+}
+
+function tier_holiday_save(array $state): bool {
+    return tier_json_write(TIER_DATA_DIR . '/holiday.json', tier_state_export($state));
+}
+
+/** 余力の項目を出すか。今日の終わったコマが、その日の目標に届いたら出す（休みの日は目標0なので最初から。#T-040） */
+function tier_spare_open(?string $today = null): bool {
+    $today ??= (new DateTime('now', new DateTimeZone('Asia/Tokyo')))->format('Y-m-d');
+    $config = load_config();
+    $goal = koma_day_goal($today, koma_week_off_days($config['week_off_days'] ?? null), koma_calendar_load(), koma_day_goal_default($config['day_goal'] ?? null));
+    $sum = 0.0;
+    if (file_exists(session_data_path($today))) {
+        foreach (load_session($today)['koma'] ?? [] as $k) {
+            if (koma_is_ended($k)) $sum += koma_value($k);
+        }
+    }
+    return $sum >= $goal - 0.0001;
+}
+
+/**
+ * 日付の修正（#T-041）。$date は Y-m-d。もとの記録があれば時刻は残す。
+ * 不正な日付・先の日付は null
+ */
+function tier_redate($date, ?string $oldIso): ?string {
+    $tz = new DateTimeZone('Asia/Tokyo');
+    if (!is_string($date) || !tier_valid_week($date) || $date > (new DateTime('now', $tz))->format('Y-m-d')) return null;
+    $time = $oldIso ? (new DateTime($oldIso))->setTimezone($tz)->format('H:i:s') : '12:00:00';
+    return (new DateTime("$date $time", $tz))->format('c');
 }
 
 /**
@@ -49,11 +134,7 @@ function tier_read_md(?string $today = null): array {
     $week  = null;
     $last  = null;   // 説明の行を受け付ける項目（直前が項目行か、その説明の行のときだけ）
     foreach (preg_split('/\r\n|\r|\n/', $block) as $line) {
-        if ($last !== null && preg_match('/^\t- info:(.*)$/u', $line, $m)) {
-            $text = trim($m[1]);
-            if ($text !== '') $items[$last]['info'][] = $text;
-            continue;
-        }
+        if ($last !== null && tier_read_sub($line, $items[$last])) continue;
         $last = null;
         // 行頭が「数字. [ ] / [x] id:xxxx-題名」の行だけ。字下げされた行（プールの中身）は対象外
         if (preg_match('/^\d+\.\s+\[([ xX])\]\s+id:([0-9A-Za-z]{4})-(.+)$/u', $line, $m)) {
@@ -66,6 +147,7 @@ function tier_read_md(?string $today = null): array {
                 'spare' => strpos($title, TIER_SPARE_PREFIX) === 0,
                 'image' => in_array($id, TIER_IMAGE_IDS, true),
                 'info'  => [],
+                'project' => '',
             ];
             $last = count($items) - 1;
             continue;
