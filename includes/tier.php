@@ -152,7 +152,8 @@ function tier_read_md(?string $today = null): array {
             $last = count($items) - 1;
             continue;
         }
-        if ($week === null && preg_match('/(Week\d+)の集計週は(\d{2})-(\d{2})〜(\d{2})-(\d{2})/u', $line, $m)) {
+        // md は文章なので、数字の前後の空白の有無はゆるく受ける
+        if ($week === null && preg_match('/(Week\d+)\s*の集計週は\s*(\d{2})-(\d{2})\s*〜\s*(\d{2})-(\d{2})/u', $line, $m)) {
             $week = $m;
         }
     }
